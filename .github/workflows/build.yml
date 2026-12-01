@@ -1,4 +1,4 @@
-﻿name: Build NIM Studio executables
+name: Build NIM Studio executables
 
 on:
   workflow_dispatch:
@@ -21,6 +21,10 @@ jobs:
           - os: macos-15
             platform: macOS-AppleSilicon
             arch: arm64
+
+          - os: ubuntu-22.04
+            platform: Linux
+            arch: x86_64
 
     runs-on: ${{ matrix.os }}
 
@@ -115,6 +119,69 @@ jobs:
             -ov \
             -format UDZO \
             "release-assets/NIM-Studio-v0.1.1-beta-${{ matrix.platform }}-unsigned.dmg"
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libdbus-1-3
+
+      - name: Build Linux application
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --onedir \
+            --windowed \
+            --name nim-studio \
+            --paths src \
+            --add-data "src/nim_studio/assets:nim_studio/assets" \
+            --add-data "src/nim_studio/legal:nim_studio/legal" \
+            src/nim_studio/__main__.py
+
+      - name: Create Linux AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p AppDir/usr/bin release-assets
+
+          cp -a dist/nim-studio/. AppDir/usr/bin/
+          cp src/nim_studio/assets/NIMicon.png AppDir/nim-studio.png
+
+          cat > AppDir/nim-studio.desktop <<'EOF'
+          [Desktop Entry]
+          Name=NIM Studio
+          Exec=nim-studio
+          Icon=nim-studio
+          Type=Application
+          Categories=Science;Education;
+          Terminal=false
+          EOF
+
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/nim-studio" "$@"
+          EOF
+
+          chmod +x AppDir/AppRun
+
+          curl --fail --location \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage \
+            -o appimagetool.AppImage
+
+          chmod +x appimagetool.AppImage
+
+          ARCH=x86_64 ./appimagetool.AppImage \
+            --appimage-extract-and-run \
+            AppDir \
+            release-assets/NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage
+
+          chmod +x release-assets/*.AppImage
+          file release-assets/*.AppImage
 
       - name: Upload executable build
         uses: actions/upload-artifact@v4
