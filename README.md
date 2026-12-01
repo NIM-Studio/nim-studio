@@ -484,6 +484,8 @@ contact the official NIM Studio development channel:
 
 **info.nim.studio@gmail.com**
 
+For commercial licensing requests, additionally contact **ip@icm-institute.org**.
+
 <p align="center">
   <a href="mailto:info.nim.studio@gmail.com">
     <img src="https://img.shields.io/badge/Contact%20NIM%20Studio-158FE8?style=for-the-badge&logo=gmail&logoColor=white" alt="Contact NIM Studio" />
