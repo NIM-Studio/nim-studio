@@ -11,7 +11,7 @@
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml">
     <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml/badge.svg" alt="Build NIM Studio executables">
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml">
-    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml/badge.svg" alt="Prepare NIM Studio release">
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml/badge.svg" alt="NIM Studio release">
   </a>
 </p>
 ---
