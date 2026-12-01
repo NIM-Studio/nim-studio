@@ -447,6 +447,16 @@ Third-party software, standards, names, trademarks and visual materials remain s
 
 ---
 
+## Development roadmap
+
+<p align="center">
+  <img src="./assets/NIM_OpenSource_Roadmap%20(1).svg"
+       alt="NIM Studio development roadmap"
+       width="100%" />
+</p>
+
+---
+
 ## Contributing
 
 Scientific collaborations, feature proposals, methodological discussions, documentation improvements and software contributions are welcome.
