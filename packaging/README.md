@@ -7,7 +7,11 @@
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platforms">
 </div>
 
-[![Baseline checks](https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml/badge.svg)](https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml)
+<p align="center">
+  <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml">
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml/badge.svg" alt="Baseline checks">
+  </a>
+</p>
 
 ---
 
