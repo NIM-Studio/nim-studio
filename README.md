@@ -1,3 +1,4 @@
+
 <p align="center">
   <img src="./assets/NIM_marquee_transp%20(1).png"
        alt="NIM Studio"
@@ -28,17 +29,8 @@
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml">
     <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml/badge.svg" alt="Release preparation" />
   </a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/PyPI-Planned-3775A9?style=flat-square&logo=pypi&logoColor=white" alt="PyPI planned" />
-  <a href="./LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL%20v3-blue?style=flat-square" alt="GPL v3" />
-  </a>
-  <img src="https://img.shields.io/badge/Codecov-Planned-F01F7A?style=flat-square&logo=codecov" alt="Codecov planned" />
-  <img src="https://img.shields.io/badge/Ruff-Planned-7668B5?style=flat-square&logo=ruff" alt="Ruff planned" />
   <a href="https://nim-studio.readthedocs.io/">
-    <img src="https://img.shields.io/readthedocs/nim-studio?style=flat-square&logo=readthedocs" alt="Documentation status" />
+    <img src="https://img.shields.io/readthedocs/nim-studio?style=flat&logo=readthedocs" alt="Documentation status" />
   </a>
 </p>
 
@@ -71,6 +63,10 @@ The software is centered on a simple principle:
 
 ## Download NIM Studio
 
+**Current release:** `v0.1.1-beta`
+
+NIM Studio is available as a standalone desktop application for Windows, macOS and Linux, with no separate Python installation required.
+
 <p align="center">
   <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-Windows.exe">
     <img src="https://img.shields.io/badge/WINDOWS-x64-356CFF?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows" />
@@ -88,201 +84,27 @@ The software is centered on a simple principle:
 
 <p align="center">
   <a href="./packaging/README.md">
-    <img src="https://img.shields.io/badge/Installation%20Guide-5A3BFF?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installation Guide" />
+    <img src="https://img.shields.io/badge/Installation%20%26%20Packages-5A3BFF?style=flat-square&logo=readthedocs&logoColor=white" alt="Installation and Packages" />
   </a>
   <a href="https://github.com/NIM-Studio/nim-studio/releases">
-    <img src="https://img.shields.io/badge/All%20Releases-24292F?style=for-the-badge&logo=github&logoColor=white" alt="All Releases" />
+    <img src="https://img.shields.io/badge/All%20Releases-24292F?style=flat-square&logo=github&logoColor=white" alt="All Releases" />
   </a>
   <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/SHA256SUMS.txt">
-    <img src="https://img.shields.io/badge/SHA256-Checksums-1594C6?style=for-the-badge" alt="SHA256 Checksums" />
+    <img src="https://img.shields.io/badge/SHA256-Checksums-1594C6?style=flat-square" alt="SHA256 Checksums" />
+  </a>
+  <a href="./CHANGELOG.md">
+    <img src="https://img.shields.io/badge/Changelog-356CFF?style=flat-square" alt="Changelog" />
   </a>
 </p>
 
-NIM Studio is available as a standalone desktop application. The prebuilt distributions include the Python runtime and application dependencies; a separate Python installation is not required.
-
-| Operating system | Architecture | Distribution |
-| --- | --- | --- |
-| Windows | x86_64 | `.exe` |
-| macOS — Intel | x86_64 | `.dmg` |
-| macOS — Apple Silicon | arm64 | `.dmg` |
-| Linux | x86_64 | `.AppImage` |
-
-### Which macOS version should I download?
-
-Open Terminal and run:
-
-```bash
-uname -m
-```
-
-| Terminal output | Distribution |
-| --- | --- |
-| `arm64` | macOS Apple Silicon |
-| `x86_64` | macOS Intel, unless running Terminal through Rosetta |
-
-Apple Silicon users running Terminal through Rosetta may receive `x86_64`. If uncertain, select **Apple menu → About This Mac** to confirm the processor.
-
-For detailed platform-specific installation instructions, security notifications, terminal commands and troubleshooting, consult the [Installation Guide](./packaging/README.md).
-
-The macOS distributions are not Developer ID signed or notarized. Operating-system security prompts and additional Linux system-library requirements may apply.
-
----
-
-## Current release
-
-| Release | Status | Release date |
-| --- | --- | --- |
-| `v0.1.1-beta` | **Public beta pre-release** | 1 December 2026 |
-| `v0.1.0-beta` | Historical evaluation release | 10 July 2026 |
-
-The current release introduces a modular application architecture, automated source validation and cross-platform executable distribution.
-
-All four standalone distributions are generated through GitHub Actions and published through GitHub Releases.
-
-| Platform | Automated build | Runtime launch |
-| --- | --- | --- |
-| Windows x86_64 | Passed | Confirmed |
-| macOS Intel | Passed | Pending validation |
-| macOS Apple Silicon | Passed | Pending validation |
-| Linux x86_64 | Passed | Pending validation |
-
-Version `v0.1.1-beta` remains under active development. Features, interfaces, workflows, file formats and documentation may change before the first stable release.
-
-> [!IMPORTANT]
-> The beta may contain incomplete functionality or defects. Users must review proposed operations, maintain appropriate backups and validate outputs before incorporating them into research or operational workflows.
-
-See the [release notes](https://github.com/NIM-Studio/nim-studio/releases/tag/v0.1.1-beta) and [changelog](./CHANGELOG.md) for version-specific information.
-
----
-
-## Installation
-
-### Option 1 — Standalone desktop application
-
-**Recommended for researchers and general users.**
-
-Download the appropriate executable for your operating system from [GitHub Releases](https://github.com/NIM-Studio/nim-studio/releases).
-
-No Python environment, package manager or development tools are required for the standalone distributions.
-
-<p align="center">
-  <a href="./packaging/README.md">
-    <img src="https://img.shields.io/badge/View%20Installation%20Instructions-5A3BFF?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installation Instructions" />
-  </a>
-</p>
-
-### Option 2 — Installation from source
-
-**Recommended for developers, contributors and advanced users.**
-
-Clone the source repository:
-
-```bash
-git clone https://github.com/NIM-Studio/nim-studio.git
-cd nim-studio
-```
-
-To install the current tagged beta release:
-
-```bash
-git checkout v0.1.1-beta
-```
-
-Create a dedicated Python environment.
-
-**Windows — PowerShell**
-
-```powershell
-python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-
-python -m pip install --upgrade pip
-
-python -m pip install .
-```
-
-**macOS and Linux**
-
-```bash
-python3 -m venv .venv
-
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-
-python -m pip install .
-```
-
-Python 3.14 is used in the current automated build environment. Installation on other Python versions depends on the availability and compatibility of the application dependencies.
-
-### Command-line usage
-
-After installation, launch the NIM Studio graphical application directly from the terminal:
-
-```bash
-nim-studio
-```
-
-Alternatively:
-
-```bash
-python -m nim_studio
-```
-
-A graphical application entry point is also provided:
-
-```bash
-nim-studio-gui
-```
-
-These commands launch the desktop interface. Headless execution and dedicated command-line data-processing subcommands are not currently documented as supported interfaces.
-
-### Developer installation
-
-To install the software in editable mode with development dependencies:
-
-```bash
-python -m pip install -e ".[dev]"
-```
-
-Run the baseline test suite:
-
-```bash
-python -m pytest -q tests
-```
-
-Validate Python source syntax:
-
-```bash
-python -m compileall -q src/nim_studio
-```
-
-### Option 3 — Python Package Index (PyPI)
-
-**Planned distribution channel.**
-
-Following Python-package validation and publication on PyPI, NIM Studio is intended to support installation through:
-
-```bash
-python -m pip install --pre nim-studio
-```
-
-The application would then be launched using:
-
-```bash
-nim-studio
-```
-
-> [!NOTE]
-> PyPI publication is currently planned. Use the official GitHub Releases or source installation instructions until the package has been officially published.
+For platform-specific installation, Python package installation, source-code installation, command-line usage and troubleshooting, consult the [Installation & Packages Guide](./packaging/README.md).
 
 ---
 
 ## Core modules
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NIM-Studio/Beta-Version_0.1.0-beta/main/assets/NIM_ModuleSchematic.jpg"
+  <img src="./assets/NIM_ModuleSchematic%20(1).jpg"
        alt="Schematic overview of the NIM Studio modules"
        width="100%" />
 </p>
@@ -387,8 +209,6 @@ Support consistent:
 </tr>
 </table>
 
-> Availability of individual functions may vary between beta builds. Version-specific documentation describes the capabilities of each release.
-
 ---
 
 ## Design principles
@@ -405,10 +225,6 @@ Support consistent:
 | **Open-source development** | Transparent implementation, review and collaborative improvement |
 
 NIM Studio is designed to operate locally unless a user explicitly enables a separately documented external integration.
-
-Users remain responsible for verifying that their deployment and data handling comply with applicable institutional, contractual, ethical and legal requirements.
-
-NIM Studio is not a clinical diagnostic tool, a certification of GDPR compliance or a substitute for institutional governance and formal BIDS validation.
 
 ---
 
@@ -432,13 +248,17 @@ NIM Studio is intended to support:
 
 NIM Studio follows a modular Python architecture with separate feature packages, shared application infrastructure and reusable graphical components.
 
+<details>
+<summary>Repository structure</summary>
+
 ```text
 nim-studio/
 │
 ├── .github/
 │   └── workflows/       Automated testing and distribution
 │
-├── docs/                Documentation and project resources
+├── assets/              Project visual resources
+├── docs/                Scientific and technical documentation
 ├── examples/            Example workflows
 ├── packaging/           Distribution and installation
 ├── scripts/             Development and automation utilities
@@ -461,79 +281,15 @@ nim-studio/
 └── README.md
 ```
 
-This separation is intended to facilitate maintainability, independent feature development, testing, scientific collaboration and long-term software sustainability.
+</details>
 
----
+This architecture facilitates maintainability, independent feature development, software testing, scientific collaboration and long-term software sustainability.
 
-## Software quality and reproducibility
-
-NIM Studio uses automated software validation and cross-platform build workflows to support transparent and reproducible distribution.
-
-| Component | Purpose | Status |
-| --- | --- | --- |
-| GitHub Actions | Automated source validation | Active |
-| Pytest | Baseline software testing | Active |
-| PyInstaller | Standalone application packaging | Active |
-| GitHub Releases | Versioned executable distribution | Active |
-| SHA-256 | Download integrity verification | Active |
-| GPL-3.0-only | Open-source licensing | Active |
-| Read the Docs | User and technical documentation | Existing |
-| Ruff | Static code analysis and formatting | Planned |
-| Codecov | Automated test-coverage reporting | Planned |
-| PyPI | Python package distribution | Planned |
-
-Automated build success does not establish full functional validation. Runtime testing, functional regression tests, dependency locking and release-specific dependency review remain part of the ongoing development process.
-
-### Verify your download
-
-SHA-256 checksums are provided alongside the official release assets.
-
-**Windows — PowerShell**
-
-```powershell
-Get-FileHash .\NIM-Studio-v0.1.1-beta-Windows.exe -Algorithm SHA256
-```
-
-**macOS**
-
-```bash
-shasum -a 256 NIM-Studio-v0.1.1-beta-macOS-AppleSilicon.dmg
-```
-
-**Linux**
-
-```bash
-sha256sum NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage
-```
-
-Compare the resulting hash with the official [SHA256SUMS.txt](https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/SHA256SUMS.txt).
-
----
-
-## Development roadmap
-
-| Milestone | Status |
-| --- | --- |
-| Original beta application development | Completed |
-| Modular source-code architecture | Completed |
-| Public source repository | Completed |
-| Automated cross-platform validation | Established |
-| Windows, macOS and Linux executable distribution | Established |
-| Versioned GitHub Releases | Established |
-| Extended functional and runtime testing | Ongoing |
-| Dependency locking and reproducible environments | Planned |
-| Ruff and Codecov integration | Planned |
-| Python Package Index distribution | Planned |
-| Extended scientific documentation and tutorials | Ongoing |
-| Scientific collaborations and feature development | Ongoing |
-
-Development priorities include software reliability, scientific interoperability, usability, transparent data operations and sustainable research-software maintenance.
+NIM Studio uses automated source validation and cross-platform build workflows to support transparent and reproducible software distribution.
 
 ---
 
 ## Documentation
-
-The NIM Studio documentation is available at:
 
 <p align="center">
   <a href="https://nim-studio.readthedocs.io/">
@@ -541,7 +297,7 @@ The NIM Studio documentation is available at:
   </a>
 </p>
 
-The documentation covers:
+The NIM Studio documentation covers:
 
 * installation and initial configuration
 * Research Project Builder
@@ -549,19 +305,13 @@ The documentation covers:
 * BIDS Transformer
 * Metadata Builder
 * Duplicate Audit
+* Data Management & Governance
 * data-safety and governance considerations
 * tutorials and synthetic examples
-* known limitations
 * troubleshooting
-* release-specific changes
+* release-specific information
 
-The [Installation Guide](./packaging/README.md) provides platform-specific instructions for the current executable distributions.
-
-A persistent archival record of the original beta documentation is available through Zenodo:
-
-**DOI:** [`10.5281/zenodo.21296291`](https://doi.org/10.5281/zenodo.21296291)
-
-This DOI identifies the historical `v0.1.0-beta` documentation record and is not a version-specific software DOI for the current application release.
+For software installation and command-line usage, see the [Installation & Packages Guide](./packaging/README.md).
 
 ---
 
@@ -580,21 +330,11 @@ NIM Studio is indexed in research-software registries to support software discov
 
 ## Data protection and security
 
-Users are responsible for determining whether they are authorized to process a dataset and for complying with applicable:
+NIM Studio supports research data management within local computing environments. Users remain responsible for ensuring that their deployment and data handling comply with applicable data-protection legislation, ethics approvals, data-use agreements and institutional requirements.
 
-* data-protection legislation
-* ethics approvals
-* data-use agreements
-* institutional policies
-* security requirements
-* retention requirements
+Synthetic or appropriately de-identified data should be used for testing, software contributions and public issue reports.
 
-Use synthetic or appropriately de-identified test data when evaluating a new workflow.
-
-Never place participant data, credentials, access tokens, private keys or confidential institutional information in public pull requests, documentation or support requests.
-
-> [!WARNING]
-> Suspected vulnerabilities or data-security incidents must be reported privately through the official NIM Studio contact channel. Do not disclose vulnerability details in a public GitHub issue.
+Security-related enquiries and vulnerability reports should be submitted privately through the official project contact.
 
 See the [Security Policy](./SECURITY.md) for further information.
 
@@ -630,11 +370,11 @@ If NIM Studio contributes to research or a scientific output, cite the **exact v
 
 Machine-readable citation metadata is provided in [`CITATION.cff`](./CITATION.cff).
 
+The Zenodo DOI identifies the historical documentation record for version `0.1.0-beta`.
+
 When reporting use of NIM Studio, also record:
 
 `SOFTWARE VERSION` · `OPERATING ENVIRONMENT` · `WORKFLOW CONFIGURATION` · `INPUT-DATA VERSION` · `MANUAL INTERVENTIONS`
-
-These details help make software-supported workflows interpretable and reproducible.
 
 ---
 
@@ -642,7 +382,7 @@ These details help make software-supported workflows interpretable and reproduci
 
 **Original creator, lead developer and maintainer:** Sara Monteiro
 
-NIM Studio is distributed under the **GNU General Public License, version 3 only (GPL-3.0-only)**, as specified in the repository licence.
+NIM Studio is distributed under the **GNU General Public License, version 3 only (GPL-3.0-only)**.
 
 <p align="center">
   <a href="./LICENSE">
@@ -656,9 +396,13 @@ Distribution of modified or derivative software must comply with the applicable 
 
 Existing copyright, authorship, attribution and provenance notices must be preserved in accordance with the applicable licence.
 
-### Alternative licensing
+### Commercial licensing
 
-Organizations seeking separate licensing arrangements, including proprietary integration or closed-source redistribution outside the permissions and obligations of the GPL, should consult the licensing contact identified in [RIGHTS.md](./RIGHTS.md).
+Organizations seeking separate commercial licensing arrangements, including proprietary software integration, closed-source redistribution or other arrangements outside the permissions and obligations of the GPL, should contact:
+
+**Paris Brain Institute — Intellectual Property / Business Development**
+
+[ip@icm-institute.org](mailto:ip@icm-institute.org)
 
 Alternative licensing arrangements are subject to approval by the relevant intellectual property rights holders.
 
@@ -671,9 +415,7 @@ See:
 * [Beta Policy](./BETA_POLICY.md)
 * [Third-Party Licences](./THIRD_PARTY_LICENSES.md)
 
----
-
-## Third-party components
+### Third-party components
 
 NIM Studio incorporates or depends on third-party software components governed by their respective licences.
 
@@ -697,8 +439,6 @@ Scientific collaborations, feature proposals, methodological discussions, docume
 </p>
 
 Contributions should preserve scientific integrity, data protection, software reproducibility and compatibility with the project's licensing framework.
-
-Please use synthetic data for examples, testing and bug reports.
 
 ---
 
