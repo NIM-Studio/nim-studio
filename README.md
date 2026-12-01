@@ -15,8 +15,7 @@
   <img src="https://img.shields.io/badge/LOCAL--FIRST-DATA%20STAYS%20LOCAL-356CFF?style=flat-square" />
   <img src="https://img.shields.io/badge/BIDS-ALIGNED-158FE8?style=flat-square" />
   <img src="https://img.shields.io/badge/FAIR-ORIENTED-1594C6?style=flat-square" />
-  <img src="https://img.shields.io/badge/GDPR-AWARE-00B7D8?style=flat-square" />
-  <img src="https://img.shields.io/badge/REPRODUCIBLE-BY%20DESIGN-00A8B8?style=flat-square" />
+  <img src="https://img.shields.io/badge/GDPR-AWARE-00A8B8?style=flat-square" />
 </p>
 
 ## Actions
