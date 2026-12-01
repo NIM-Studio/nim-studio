@@ -1,22 +1,41 @@
-name: Baseline checks
+﻿name: Baseline checks
+
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   source-checks:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
+
     runs-on: ${{ matrix.os }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - run: python -m pip install pytest
-      - run: python -m compileall -q src/nim_studio
-      - run: python -m pytest -q tests
+
+      - name: Install test dependencies
+        run: python -m pip install pytest
+
+      - name: Validate Python syntax
+        run: python -m compileall -q src/nim_studio
+
+      - name: Run baseline tests
+        run: python -m pytest -q tests
