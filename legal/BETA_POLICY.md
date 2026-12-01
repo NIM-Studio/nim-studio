@@ -25,4 +25,4 @@ Updates and support are not guaranteed. Users should independently assess suitab
 
 ## Alternative licensing
 
-For alternative licensing arrangements, including proprietary integration or distribution outside the permissions of the GPL, contact the Paris Brain Institute Intellectual Property / Business Development team (official contact to be confirmed). Any alternative licence is subject to agreement by the relevant rights holders. No separate permission is required for activities permitted by the GPL.
+For alternative licensing arrangements, including proprietary integration or distribution outside the permissions of the GPL, contact the Paris Brain Institute Intellectual Property / Business Development team (ip@icm-institute.org). Any alternative licence is subject to agreement by the relevant rights holders. No separate permission is required for activities permitted by the GPL.

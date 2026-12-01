@@ -18,13 +18,13 @@
 
 ## Choose your download
 
-Visit the [NIM Studio releases page](https://github.com/NIM-Studio/nim-studio/releases) and select the file corresponding to your operating system and processor. The filenames below describe the planned v0.1.1-beta distributions; downloads become available when the release is published.
+Visit the [NIM Studio releases page](https://github.com/NIM-Studio/nim-studio/releases) and select the file corresponding to your operating system and processor. The following distributions are available for release v0.1.1-beta.
 
 | Operating system | Architecture | Release asset |
 | :--- | :--- | :--- |
 | 🪟 Windows | 64-bit / x86_64 | `NIM-Studio-v0.1.1-beta-Windows.exe` |
-| 🍎 macOS — Intel | x86_64 | `NIM-Studio-v0.1.1-beta-macOS-Intel-unsigned.dmg` |
-| 🍎 macOS — Apple Silicon | arm64 | `NIM-Studio-v0.1.1-beta-macOS-AppleSilicon-unsigned.dmg` |
+| 🍎 macOS — Intel | x86_64 | `NIM-Studio-v0.1.1-beta-macOS-Intel.dmg` |
+| 🍎 macOS — Apple Silicon | arm64 | `NIM-Studio-v0.1.1-beta-macOS-AppleSilicon.dmg` |
 | 🐧 Linux | x86_64 | `NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage` |
 
 The standalone distributions are designed to bundle Python, Qt, application resources and required Python dependencies. No separate Python, Git or development environment is intended to be necessary. Operating-system compatibility and system library requirements may vary; consult the release notes for validated configurations.
@@ -81,13 +81,13 @@ You can also mount the downloaded disk image using Terminal:
 **Apple Silicon:**
 
 ```bash
-open ~/Downloads/NIM-Studio-v0.1.1-beta-macOS-AppleSilicon-unsigned.dmg
+open ~/Downloads/NIM-Studio-v0.1.1-beta-macOS-AppleSilicon.dmg
 ```
 
 **Intel:**
 
 ```bash
-open ~/Downloads/NIM-Studio-v0.1.1-beta-macOS-Intel-unsigned.dmg
+open ~/Downloads/NIM-Studio-v0.1.1-beta-macOS-Intel.dmg
 ```
 
 After copying the application to Applications, launch it with:
@@ -98,7 +98,7 @@ open -a "NIM Studio"
 
 ### Step 3 · First launch and Gatekeeper
 
-The initial macOS distributions are not Developer ID signed and notarized. macOS may therefore prevent the application from opening.
+The current macOS distributions are not Developer ID signed and notarized. macOS may therefore prevent the application from opening.
 
 After verifying the origin and integrity of the download, attempt to open it, then visit **System Settings → Privacy & Security**. If an **Open Anyway** option is available for NIM Studio, you may use it to authorize this specific application. If macOS or your institution prohibits execution, contact your IT administrator. Do not disable Gatekeeper globally or override malware warnings.
 
@@ -140,7 +140,7 @@ This mode may temporarily extract the bundled files. If it is unsupported by the
 
 ## Verify your download
 
-When SHA-256 checksums are provided alongside a release, compare the checksum of your downloaded file with the published value.
+SHA-256 checksums are provided alongside each current executable distribution, compare the checksum of your downloaded file with the published value.
 
 | Platform | Command (replace `FILE` with your downloaded filename) |
 | :--- | :--- |
@@ -165,7 +165,7 @@ When reporting an issue, include the software version, operating system, process
 
 ## Licence & citation
 
-NIM Studio is distributed under the [GNU General Public License v3.0](../LICENSE), subject to the applicable release terms. Corresponding source code and build configuration are available in the [official repository](https://github.com/NIM-Studio/nim-studio). See the [rights notice](../RIGHTS.md), [third-party notices](../THIRD_PARTY_LICENSES.md) and [citation metadata](../CITATION.cff).
+NIM Studio is distributed under the [GNU General Public License, version 3 only](../LICENSE), subject to the applicable release terms. Corresponding source code and build configuration are available in the [official repository](https://github.com/NIM-Studio/nim-studio). See the [rights notice](../legal/RIGHTS.md), [third-party notices](../legal/THIRD_PARTY_LICENSES.md) and [citation metadata](../CITATION.cff).
 
 NIM Studio is beta research software. Validate proposed file operations and maintain backups of important data.
 

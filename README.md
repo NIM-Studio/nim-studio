@@ -299,7 +299,7 @@ nim-studio/
 ├── CITATION.cff         Scientific citation metadata
 ├── CHANGELOG.md         Release history
 ├── LICENSE              GPL-3.0-only licence
-├── RIGHTS.md            Licensing and attribution
+├── legal/               Licensing, policies and attribution
 └── README.md
 ```
 
@@ -433,15 +433,15 @@ No separate authorization is required for activities permitted under the GPL, in
 See:
 
 * [GNU General Public License](./LICENSE)
-* [Licensing and Rights Notice](./RIGHTS.md)
-* [Beta Policy](./BETA_POLICY.md)
-* [Third-Party Licences](./THIRD_PARTY_LICENSES.md)
+* [Licensing and Rights Notice](./legal/RIGHTS.md)
+* [Beta Policy](./legal/BETA_POLICY.md)
+* [Third-Party Licences](./legal/THIRD_PARTY_LICENSES.md)
 
 ### Third-party components
 
 NIM Studio incorporates or depends on third-party software components governed by their respective licences.
 
-Applicable third-party licensing and attribution obligations are described in [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
+Applicable third-party licensing and attribution obligations are described in [THIRD_PARTY_LICENSES.md](./legal/THIRD_PARTY_LICENSES.md).
 
 Third-party software, standards, names, trademarks and visual materials remain subject to their respective rights and licence conditions.
 
