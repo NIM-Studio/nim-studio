@@ -8,11 +8,10 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml">
-    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml/badge.svg" alt="Baseline checks">
+  <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml">
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml/badge.svg" alt="Build NIM Studio executables">
   </a>
 </p>
-
 ---
 
 ## Choose your download
