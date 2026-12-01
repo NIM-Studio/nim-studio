@@ -19,6 +19,8 @@
   <img src="https://img.shields.io/badge/REPRODUCIBLE-BY%20DESIGN-00A8B8?style=flat-square" />
 </p>
 
+## Actions
+
 <p align="center">
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml">
     <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml/badge.svg" alt="Baseline checks" />
@@ -34,6 +36,26 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/PyPI-distribution-3775A9?style=flat-square&logo=pypi&logoColor=white"
+       alt="PyPI" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-GPL--3.0--only-5A3BFF?style=flat-square&logo=gnu&logoColor=white"
+         alt="Licence" />
+  </a>
+  <img src="https://img.shields.io/badge/Codecov-coverage-F01F7A?style=flat-square&logo=codecov&logoColor=white"
+       alt="Codecov" />
+  <img src="https://img.shields.io/badge/Ruff-code%20quality-7668B5?style=flat-square&logo=ruff&logoColor=white"
+       alt="Ruff" />
+  <a href="https://nim-studio.readthedocs.io/">
+    <img src="https://img.shields.io/badge/Docs-Read%20the%20Docs-1682D4?style=flat-square&logo=readthedocs&logoColor=white"
+         alt="Documentation" />
+  </a>
+</p>
+
+
+## Registries
+
 <div align="center">
 
   <a href="https://nim-studio.readthedocs.io/"><strong>Documentation</strong></a> ·
@@ -45,7 +67,7 @@
 
 ---
 
-## Overview
+# Overview
 
 **NIM Studio — Neuroinformatics Management Studio** is a local-first, open-source desktop application for neuroinformatics, research data management and scientific data stewardship.
 
