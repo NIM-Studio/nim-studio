@@ -1,4 +1,4 @@
-name: Baseline checks
+﻿name: Baseline checks
 
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
         if: success() && runner.os == 'Linux' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@v5
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: NIM-Studio/nim-studio
           files: ./coverage.xml
           disable_search: true
           fail_ci_if_error: true
@@ -76,3 +76,4 @@ jobs:
             htmlcov/
             test-results.xml
           retention-days: 90
+
