@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: >-
+  If you use NIM Studio in research, please cite the exact version used
+  using the metadata below.
+title: "NIM Studio: Neuroinformatics Management Studio"
+type: software
+version: "0.1.1-beta"
+
+authors:
+  - family-names: "Monteiro"
+    given-names: "Sara"
+
+abstract: >-
+  NIM Studio (Neuroinformatics Management Studio) is a desktop application
+  for neuroinformatics, research data management, FAIR data stewardship,
+  BIDS-oriented dataset organization, metadata workflows, duplicate auditing,
+  and research infrastructure support. This version is a modular refactoring of the original beta.
+
+keywords:
+  - "neuroinformatics"
+  - "neuroimaging"
+  - "BIDS"
+  - "FAIR data"
+  - "research data management"
+  - "metadata"
+  - "data governance"
+  - "neuroscience"
+
+license: GPL-3.0-only
+repository-code: "https://github.com/NIM-Studio/nim-studio"

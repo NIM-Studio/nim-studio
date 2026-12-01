@@ -1,0 +1,18 @@
+{
+  "original_sha256": "4e5767bfc2ff92e30f7dc9a1f91f5fe8e13ac8b7dac9a8be8cfebf9e9ed5604d",
+  "original_method_count": 267,
+  "extracted_method_count": 267,
+  "method_ast_equivalence": "PASS except explicit package root path substitution (four occurrences)",
+  "main_ast_equivalence": "PASS",
+  "modality_widget_ast_equivalence": "PASS",
+  "python_files_compiled": 61,
+  "global_symbol_check": "PASS",
+  "runtime_gui_test": "NOT RUN: PySide6 unavailable in build environment; original assets/legal not supplied",
+  "unresolved_self_calls_original": [
+    "findChildren",
+    "setMinimumSize",
+    "setStyleSheet",
+    "setWindowIcon",
+    "setWindowTitle"
+  ]
+}

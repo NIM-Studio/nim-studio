@@ -1,0 +1,38 @@
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+# OS and editor metadata
+.DS_Store
+._*
+Thumbs.db
+.vscode/*.local.json
+# Local configuration, credentials and data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+/local-data/
+/test-datasets/
+/private/
+/IP_REVIEW_NOTE.md
+/REVIEW_BEFORE_RELEASE.md
+# Compiled distributions
+*.exe
+*.dmg
+*.app/
+*.sparsebundle/
+*.zip

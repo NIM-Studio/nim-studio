@@ -1,0 +1,2405 @@
+[
+  {
+    "method": "__init__",
+    "original_lines": [
+      475,
+      610
+    ],
+    "destination": "ui/main_window.py",
+    "class": "NIMStudio"
+  },
+  {
+    "method": "confirm_and_create_project_structure",
+    "original_lines": [
+      613,
+      629
+    ],
+    "destination": "modules/project_setup/operations.py",
+    "class": "ProjectOperationsMixin"
+  },
+  {
+    "method": "confirm_and_create_study_structure",
+    "original_lines": [
+      632,
+      648
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "get_asset_path",
+    "original_lines": [
+      652,
+      653
+    ],
+    "destination": "ui/branding.py",
+    "class": "BrandingMixin"
+  },
+  {
+    "method": "load_logo",
+    "original_lines": [
+      655,
+      679
+    ],
+    "destination": "ui/branding.py",
+    "class": "BrandingMixin"
+  },
+  {
+    "method": "load_window_icon",
+    "original_lines": [
+      681,
+      706
+    ],
+    "destination": "ui/branding.py",
+    "class": "BrandingMixin"
+  },
+  {
+    "method": "schedule_preview",
+    "original_lines": [
+      711,
+      712
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "refresh_preview",
+    "original_lines": [
+      714,
+      734
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "connect_widget_preview",
+    "original_lines": [
+      736,
+      750
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "connect_auto_preview",
+    "original_lines": [
+      752,
+      763
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "build_start_tab",
+    "original_lines": [
+      771,
+      927
+    ],
+    "destination": "ui/start_page.py",
+    "class": "StartPageMixin"
+  },
+  {
+    "method": "app_resource_path",
+    "original_lines": [
+      930,
+      967
+    ],
+    "destination": "core/resources.py",
+    "class": "ResourceMixin"
+  },
+  {
+    "method": "legal_document_path",
+    "original_lines": [
+      969,
+      979
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "read_legal_document",
+    "original_lines": [
+      982,
+      999
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "legal_acceptance_path",
+    "original_lines": [
+      1001,
+      1040
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "calculate_legal_document_hashes",
+    "original_lines": [
+      1043,
+      1062
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "load_legal_acceptance",
+    "original_lines": [
+      1065,
+      1083
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "legal_acceptance_is_current",
+    "original_lines": [
+      1086,
+      1107
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "save_legal_acceptance",
+    "original_lines": [
+      1110,
+      1147
+    ],
+    "destination": "core/legal_acceptance.py",
+    "class": "LegalAcceptanceMixin"
+  },
+  {
+    "method": "create_legal_document_browser",
+    "original_lines": [
+      1149,
+      1174
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "show_legal_documents",
+    "original_lines": [
+      1177,
+      1234
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_local_file",
+    "original_lines": [
+      1238,
+      1248
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "require_legal_acceptance",
+    "original_lines": [
+      1250,
+      1480
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_wiki",
+    "original_lines": [
+      1482,
+      1486
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_license",
+    "original_lines": [
+      1488,
+      1489
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_beta_policy",
+    "original_lines": [
+      1491,
+      1492
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_rights",
+    "original_lines": [
+      1494,
+      1495
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_third_party",
+    "original_lines": [
+      1497,
+      1498
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_citation",
+    "original_lines": [
+      1500,
+      1501
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "open_about",
+    "original_lines": [
+      1503,
+      1519
+    ],
+    "destination": "ui/dialogs/legal.py",
+    "class": "LegalDialogsMixin"
+  },
+  {
+    "method": "browse_custom_study_location",
+    "original_lines": [
+      1521,
+      1525
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "hide_tab_by_text",
+    "original_lines": [
+      1527,
+      1531
+    ],
+    "destination": "ui/navigation.py",
+    "class": "NavigationMixin"
+  },
+  {
+    "method": "set_tab_visible_by_text",
+    "original_lines": [
+      1533,
+      1537
+    ],
+    "destination": "ui/navigation.py",
+    "class": "NavigationMixin"
+  },
+  {
+    "method": "update_tab_visibility",
+    "original_lines": [
+      1539,
+      1562
+    ],
+    "destination": "ui/navigation.py",
+    "class": "NavigationMixin"
+  },
+  {
+    "method": "update_top_action_button",
+    "original_lines": [
+      1564,
+      1576
+    ],
+    "destination": "ui/navigation.py",
+    "class": "NavigationMixin"
+  },
+  {
+    "method": "handle_top_action_button",
+    "original_lines": [
+      1578,
+      1586
+    ],
+    "destination": "ui/navigation.py",
+    "class": "NavigationMixin"
+  },
+  {
+    "method": "build_project_tab",
+    "original_lines": [
+      1591,
+      1822
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "browse_project_location",
+    "original_lines": [
+      1824,
+      1834
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "update_project_destination_visibility",
+    "original_lines": [
+      1836,
+      1847
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "update_project_branch_visibility",
+    "original_lines": [
+      1849,
+      1856
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "browse_project_parent",
+    "original_lines": [
+      1858,
+      1859
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "generate_project_architecture_markdown",
+    "original_lines": [
+      1861,
+      1888
+    ],
+    "destination": "modules/project_setup/architecture.py",
+    "class": "ProjectArchitectureMixin"
+  },
+  {
+    "method": "refresh_project_architecture_preview",
+    "original_lines": [
+      1890,
+      1901
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "export_project_architecture_markdown",
+    "original_lines": [
+      1903,
+      1920
+    ],
+    "destination": "modules/project_setup/architecture.py",
+    "class": "ProjectArchitectureMixin"
+  },
+  {
+    "method": "export_project_architecture_pdf",
+    "original_lines": [
+      1922,
+      1950
+    ],
+    "destination": "modules/project_setup/architecture.py",
+    "class": "ProjectArchitectureMixin"
+  },
+  {
+    "method": "add_custom_project_branch_row",
+    "original_lines": [
+      1952,
+      1968
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "remove_custom_project_branch_row",
+    "original_lines": [
+      1970,
+      1973
+    ],
+    "destination": "modules/project_setup/view.py",
+    "class": "ProjectViewMixin"
+  },
+  {
+    "method": "build_study_tab",
+    "original_lines": [
+      1978,
+      2489
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "safe_is_checked",
+    "original_lines": [
+      2491,
+      2495
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "safe_widget_text",
+    "original_lines": [
+      2497,
+      2503
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "safe_combo_text",
+    "original_lines": [
+      2505,
+      2511
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_selected_bep_records",
+    "original_lines": [
+      2513,
+      2527
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_custom_bep_entries",
+    "original_lines": [
+      2529,
+      2535
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "sanitize_custom_folder_name",
+    "original_lines": [
+      2537,
+      2547
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_custom_extension_folders",
+    "original_lines": [
+      2549,
+      2555
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_selected_root_support_folders",
+    "original_lines": [
+      2557,
+      2582
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_enabled_dataset_blocks",
+    "original_lines": [
+      2584,
+      2597
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "get_selected_root_support_folders_direct",
+    "original_lines": [
+      2599,
+      2605
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "bep_is_relevant_to_current_dataset",
+    "original_lines": [
+      2607,
+      2650
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "update_bep_visibility",
+    "original_lines": [
+      2652,
+      2653
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "update_derivative_extension_visibility",
+    "original_lines": [
+      2655,
+      2665
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "get_selected_derivative_extension_folders",
+    "original_lines": [
+      2667,
+      2685
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "generate_dataset_setup_summary_lines",
+    "original_lines": [
+      2687,
+      2753
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "generate_bep_rationale_lines",
+    "original_lines": [
+      2755,
+      2767
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "generate_dataset_architecture_markdown",
+    "original_lines": [
+      2769,
+      2963
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "refresh_dataset_architecture_preview",
+    "original_lines": [
+      2965,
+      2976
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "export_dataset_architecture_markdown",
+    "original_lines": [
+      2978,
+      2993
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "export_dataset_architecture_pdf",
+    "original_lines": [
+      2995,
+      3019
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "update_subject_config_visibility",
+    "original_lines": [
+      3021,
+      3024
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "update_session_config_visibility",
+    "original_lines": [
+      3026,
+      3029
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "update_multi_cohort_visibility",
+    "original_lines": [
+      3031,
+      3034
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "rebuild_cohort_name_fields",
+    "original_lines": [
+      3036,
+      3057
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "get_dataset_container_names",
+    "original_lines": [
+      3059,
+      3070
+    ],
+    "destination": "modules/dataset_setup/architecture.py",
+    "class": "DatasetArchitectureMixin"
+  },
+  {
+    "method": "update_optional_dataset_sections",
+    "original_lines": [
+      3072,
+      3077
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "browse_database_parent_path",
+    "original_lines": [
+      3079,
+      3084
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "update_database_destination_visibility",
+    "original_lines": [
+      3086,
+      3108
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "rebuild_modality_config_boxes",
+    "original_lines": [
+      3110,
+      3136
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "prefill_modality_boxes",
+    "original_lines": [
+      3138,
+      3146
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "import_subjects_from_csv",
+    "original_lines": [
+      3148,
+      3173
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "clear_imported_subjects",
+    "original_lines": [
+      3175,
+      3178
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "ask_column",
+    "original_lines": [
+      3180,
+      3191
+    ],
+    "destination": "modules/dataset_setup/view.py",
+    "class": "DatasetViewMixin"
+  },
+  {
+    "method": "build_transformer_tab",
+    "original_lines": [
+      3196,
+      3525
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "on_transformer_table_changed",
+    "original_lines": [
+      3528,
+      3549
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "recompute_transformer_row",
+    "original_lines": [
+      3552,
+      3579
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "update_transformer_summary",
+    "original_lines": [
+      3582,
+      3616
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "update_transform_execute_state",
+    "original_lines": [
+      3619,
+      3631
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "apply_transformer_table_filter",
+    "original_lines": [
+      3634,
+      3668
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "select_transform_source",
+    "original_lines": [
+      3671,
+      3674
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "select_transform_output",
+    "original_lines": [
+      3677,
+      3680
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "scan_transformer",
+    "original_lines": [
+      3683,
+      3785
+    ],
+    "destination": "modules/bids_transformer/view.py",
+    "class": "TransformerViewMixin"
+  },
+  {
+    "method": "build_transformer_subject_map",
+    "original_lines": [
+      3788,
+      3806
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "selected_bep_route_keywords",
+    "original_lines": [
+      3809,
+      3825
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "apply_selected_bep_routing_hint",
+    "original_lines": [
+      3828,
+      3856
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "detect_transformer_file",
+    "original_lines": [
+      3859,
+      4101
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "get_transformer_extension",
+    "original_lines": [
+      4104,
+      4112
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "normalize_transformer_label",
+    "original_lines": [
+      4115,
+      4123
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "get_bids_entity_from_name",
+    "original_lines": [
+      4126,
+      4132
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_subject",
+    "original_lines": [
+      4135,
+      4137
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_session",
+    "original_lines": [
+      4140,
+      4142
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_task",
+    "original_lines": [
+      4145,
+      4156
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_run",
+    "original_lines": [
+      4159,
+      4161
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_suffix",
+    "original_lines": [
+      4164,
+      4175
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "extract_transformer_datatype_from_path",
+    "original_lines": [
+      4178,
+      4183
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "is_transformer_root_sidecar_template",
+    "original_lines": [
+      4186,
+      4196
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "default_suffix_for_datatype",
+    "original_lines": [
+      4199,
+      4203
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "build_transformer_proposed_path",
+    "original_lines": [
+      4206,
+      4277
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "sanitize_transformer_label",
+    "original_lines": [
+      4280,
+      4288
+    ],
+    "destination": "modules/bids_transformer/detection.py",
+    "class": "TransformerDetectionMixin"
+  },
+  {
+    "method": "check_transformer_destination_architecture",
+    "original_lines": [
+      4291,
+      4467
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "create_transformer_missing_architecture",
+    "original_lines": [
+      4470,
+      4519
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "run_transformer_dry_run",
+    "original_lines": [
+      4522,
+      4563
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "get_transformer_blocking_issues",
+    "original_lines": [
+      4566,
+      4596
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "build_transformer_manifest",
+    "original_lines": [
+      4599,
+      4646
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "execute_transformer_transfer_plan",
+    "original_lines": [
+      4649,
+      4788
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "request_move_confirmation",
+    "original_lines": [
+      4791,
+      4807
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "resolve_transformer_collision",
+    "original_lines": [
+      4810,
+      4833
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "hash_transformer_file",
+    "original_lines": [
+      4836,
+      4846
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "copy_transformer_file",
+    "original_lines": [
+      4849,
+      4853
+    ],
+    "destination": "modules/bids_transformer/transfer.py",
+    "class": "TransformerTransferMixin"
+  },
+  {
+    "method": "export_transformer_architecture_markdown",
+    "original_lines": [
+      4856,
+      4873
+    ],
+    "destination": "modules/bids_transformer/reporting.py",
+    "class": "TransformerReportingMixin"
+  },
+  {
+    "method": "export_transformer_architecture_pdf",
+    "original_lines": [
+      4876,
+      4903
+    ],
+    "destination": "modules/bids_transformer/reporting.py",
+    "class": "TransformerReportingMixin"
+  },
+  {
+    "method": "export_transformer_csv",
+    "original_lines": [
+      4906,
+      4935
+    ],
+    "destination": "modules/bids_transformer/reporting.py",
+    "class": "TransformerReportingMixin"
+  },
+  {
+    "method": "import_transformer_csv",
+    "original_lines": [
+      4938,
+      4995
+    ],
+    "destination": "modules/bids_transformer/reporting.py",
+    "class": "TransformerReportingMixin"
+  },
+  {
+    "method": "build_metadata_tab",
+    "original_lines": [
+      5010,
+      5377
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "empty_metadata_scan_summary",
+    "original_lines": [
+      5379,
+      5404
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "browse_metadata_scan_root",
+    "original_lines": [
+      5406,
+      5410
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "get_metadata_scan_root",
+    "original_lines": [
+      5412,
+      5419
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "infer_dataset_type_from_root",
+    "original_lines": [
+      5421,
+      5433
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "scan_metadata_source",
+    "original_lines": [
+      5435,
+      5591
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "update_metadata_scan_status",
+    "original_lines": [
+      5593,
+      5610
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "infer_metadata_scan_row",
+    "original_lines": [
+      5612,
+      5643
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_bids_entity_from_path",
+    "original_lines": [
+      5645,
+      5651
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_bids_entity_from_name",
+    "original_lines": [
+      5653,
+      5656
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_datatype_from_path",
+    "original_lines": [
+      5658,
+      5665
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_suffix_from_filename",
+    "original_lines": [
+      5667,
+      5679
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "get_file_extension",
+    "original_lines": [
+      5681,
+      5687
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "infer_modality_json_template_name",
+    "original_lines": [
+      5689,
+      5706
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "is_missing_metadata_value",
+    "original_lines": [
+      5708,
+      5709
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "merge_bids_metadata_with_sources",
+    "original_lines": [
+      5711,
+      5722
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_filename_bids_metadata",
+    "original_lines": [
+      5724,
+      5736
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "load_existing_sidecar_json_for_file",
+    "original_lines": [
+      5738,
+      5754
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_nifti_bids_metadata",
+    "original_lines": [
+      5756,
+      5781
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "is_dicom_candidate",
+    "original_lines": [
+      5783,
+      5789
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "extract_dicom_bids_metadata",
+    "original_lines": [
+      5791,
+      5865
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "get_bids_requirements_for_row",
+    "original_lines": [
+      5867,
+      5876
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "bids_field_registry",
+    "original_lines": [
+      5878,
+      5973
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "build_header_availability_text",
+    "original_lines": [
+      5975,
+      5999
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "build_validation_report_text",
+    "original_lines": [
+      6001,
+      6035
+    ],
+    "destination": "modules/metadata_builder/extraction.py",
+    "class": "MetadataExtractionMixin"
+  },
+  {
+    "method": "metadata_lines_to_list",
+    "original_lines": [
+      6037,
+      6038
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "metadata_comma_list",
+    "original_lines": [
+      6040,
+      6041
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_dataset_description_dict",
+    "original_lines": [
+      6043,
+      6116
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "detected_modality_keywords",
+    "original_lines": [
+      6118,
+      6132
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "validate_dataset_description_before_save",
+    "original_lines": [
+      6134,
+      6143
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "participant_columns",
+    "original_lines": [
+      6145,
+      6164
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_participants_tsv_text",
+    "original_lines": [
+      6166,
+      6190
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_participants_json_dict",
+    "original_lines": [
+      6192,
+      6205
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_sessions_tsv_text",
+    "original_lines": [
+      6207,
+      6219
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_sessions_json_dict",
+    "original_lines": [
+      6221,
+      6228
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_scans_tsv_text",
+    "original_lines": [
+      6230,
+      6245
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_scans_json_dict",
+    "original_lines": [
+      6247,
+      6263
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_modality_json_templates_dict",
+    "original_lines": [
+      6265,
+      6309
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_metadata_master_rows",
+    "original_lines": [
+      6311,
+      6359
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "build_metadata_master_csv_text",
+    "original_lines": [
+      6361,
+      6377
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "metadata_master_headers",
+    "original_lines": [
+      6379,
+      6388
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "write_metadata_master_xlsx",
+    "original_lines": [
+      6390,
+      6411
+    ],
+    "destination": "modules/metadata_builder/generation.py",
+    "class": "MetadataGenerationMixin"
+  },
+  {
+    "method": "refresh_metadata_preview",
+    "original_lines": [
+      6413,
+      6442
+    ],
+    "destination": "modules/metadata_builder/view.py",
+    "class": "MetadataViewMixin"
+  },
+  {
+    "method": "suggest_metadata_save_root",
+    "original_lines": [
+      6444,
+      6452
+    ],
+    "destination": "modules/metadata_builder/export.py",
+    "class": "MetadataExportMixin"
+  },
+  {
+    "method": "confirm_save_with_modality_warnings",
+    "original_lines": [
+      6454,
+      6471
+    ],
+    "destination": "modules/metadata_builder/export.py",
+    "class": "MetadataExportMixin"
+  },
+  {
+    "method": "save_metadata_files_dialog",
+    "original_lines": [
+      6473,
+      6558
+    ],
+    "destination": "modules/metadata_builder/export.py",
+    "class": "MetadataExportMixin"
+  },
+  {
+    "method": "build_data_management_tab",
+    "original_lines": [
+      6563,
+      6710
+    ],
+    "destination": "modules/data_management/view.py",
+    "class": "DataManagementViewMixin"
+  },
+  {
+    "method": "browse_data_management_root",
+    "original_lines": [
+      6713,
+      6716
+    ],
+    "destination": "modules/data_management/view.py",
+    "class": "DataManagementViewMixin"
+  },
+  {
+    "method": "empty_data_management_summary",
+    "original_lines": [
+      6719,
+      6751
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "scan_data_management_root",
+    "original_lines": [
+      6754,
+      6858
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "infer_dm_dataset_type",
+    "original_lines": [
+      6861,
+      6871
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_file_extension",
+    "original_lines": [
+      6874,
+      6880
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_infer_file_row",
+    "original_lines": [
+      6883,
+      6897
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_extract_entity",
+    "original_lines": [
+      6900,
+      6907
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_extract_datatype",
+    "original_lines": [
+      6910,
+      6918
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_extract_suffix",
+    "original_lines": [
+      6921,
+      6933
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_is_bids_like_file",
+    "original_lines": [
+      6936,
+      6940
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_is_dicom_candidate",
+    "original_lines": [
+      6943,
+      6949
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_try_load_dataset_description",
+    "original_lines": [
+      6952,
+      6965
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_compute_sidecar_pairs",
+    "original_lines": [
+      6968,
+      6986
+    ],
+    "destination": "modules/data_management/scanner.py",
+    "class": "DataManagementScannerMixin"
+  },
+  {
+    "method": "dm_compute_assessments",
+    "original_lines": [
+      6989,
+      7074
+    ],
+    "destination": "modules/data_management/assessment.py",
+    "class": "DataManagementAssessmentMixin"
+  },
+  {
+    "method": "dm_compute_fair_subscores",
+    "original_lines": [
+      7077,
+      7126
+    ],
+    "destination": "modules/data_management/assessment.py",
+    "class": "DataManagementAssessmentMixin"
+  },
+  {
+    "method": "dm_optional_doc_score",
+    "original_lines": [
+      7129,
+      7132
+    ],
+    "destination": "modules/data_management/assessment.py",
+    "class": "DataManagementAssessmentMixin"
+  },
+  {
+    "method": "dm_average_score",
+    "original_lines": [
+      7135,
+      7138
+    ],
+    "destination": "modules/data_management/assessment.py",
+    "class": "DataManagementAssessmentMixin"
+  },
+  {
+    "method": "dm_compute_health_scores",
+    "original_lines": [
+      7141,
+      7192
+    ],
+    "destination": "modules/data_management/assessment.py",
+    "class": "DataManagementAssessmentMixin"
+  },
+  {
+    "method": "refresh_data_management_dashboard",
+    "original_lines": [
+      7195,
+      7229
+    ],
+    "destination": "modules/data_management/view.py",
+    "class": "DataManagementViewMixin"
+  },
+  {
+    "method": "dm_make_radar_pixmap",
+    "original_lines": [
+      7232,
+      7276
+    ],
+    "destination": "ui/visualizations/radar_chart.py",
+    "class": "RadarChartMixin"
+  },
+  {
+    "method": "refresh_data_management_view",
+    "original_lines": [
+      7279,
+      7296
+    ],
+    "destination": "modules/data_management/view.py",
+    "class": "DataManagementViewMixin"
+  },
+  {
+    "method": "build_dataset_health_report",
+    "original_lines": [
+      7299,
+      7336
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "build_fair_report",
+    "original_lines": [
+      7339,
+      7361
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "build_data_flow_report",
+    "original_lines": [
+      7364,
+      7399
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "build_data_management_export_summary",
+    "original_lines": [
+      7402,
+      7423
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "export_data_management_pdf",
+    "original_lines": [
+      7426,
+      7462
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "dm_format_bytes",
+    "original_lines": [
+      7465,
+      7476
+    ],
+    "destination": "modules/data_management/reporting.py",
+    "class": "DataManagementReportingMixin"
+  },
+  {
+    "method": "build_duplicate_tab",
+    "original_lines": [
+      7484,
+      7942
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_quarantine_location_ui",
+    "original_lines": [
+      7944,
+      7955
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_duplicate_scope_ui",
+    "original_lines": [
+      7957,
+      7971
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "browse_duplicate_path",
+    "original_lines": [
+      7973,
+      7976
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "browse_quarantine_path",
+    "original_lines": [
+      7978,
+      7981
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "is_drive_root",
+    "original_lines": [
+      7983,
+      7989
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "scan_duplicates",
+    "original_lines": [
+      7991,
+      8064
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "populate_duplicate_table",
+    "original_lines": [
+      8066,
+      8131
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "refresh_duplicate_column_headers",
+    "original_lines": [
+      8133,
+      8152
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "toggle_duplicate_column",
+    "original_lines": [
+      8154,
+      8170
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_duplicate_summary",
+    "original_lines": [
+      8172,
+      8201
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "get_filtered_duplicate_candidates",
+    "original_lines": [
+      8203,
+      8241
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "apply_duplicate_filters",
+    "original_lines": [
+      8243,
+      8251
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "clear_duplicate_filters",
+    "original_lines": [
+      8253,
+      8261
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "apply_duplicate_sorting",
+    "original_lines": [
+      8263,
+      8294
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "set_duplicate_row_checks",
+    "original_lines": [
+      8296,
+      8297
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "set_duplicate_column_checks",
+    "original_lines": [
+      8299,
+      8308
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "select_all_duplicate_rows",
+    "original_lines": [
+      8310,
+      8311
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "clear_all_duplicate_rows",
+    "original_lines": [
+      8313,
+      8314
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "select_older_duplicate_column",
+    "original_lines": [
+      8316,
+      8317
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "clear_older_duplicate_column",
+    "original_lines": [
+      8319,
+      8320
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "select_newer_duplicate_column",
+    "original_lines": [
+      8322,
+      8323
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "clear_newer_duplicate_column",
+    "original_lines": [
+      8325,
+      8326
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "get_selected_duplicate_export_rows",
+    "original_lines": [
+      8328,
+      8376
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "export_duplicate_csv",
+    "original_lines": [
+      8378,
+      8424
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "collect_audit_files",
+    "original_lines": [
+      8426,
+      8511
+    ],
+    "destination": "modules/duplicate_audit/scanner.py",
+    "class": "DuplicateScannerMixin"
+  },
+  {
+    "method": "is_excluded_system_path",
+    "original_lines": [
+      8513,
+      8524
+    ],
+    "destination": "modules/duplicate_audit/scanner.py",
+    "class": "DuplicateScannerMixin"
+  },
+  {
+    "method": "is_cloud_placeholder",
+    "original_lines": [
+      8526,
+      8531
+    ],
+    "destination": "modules/duplicate_audit/scanner.py",
+    "class": "DuplicateScannerMixin"
+  },
+  {
+    "method": "duplicate_pair_payload",
+    "original_lines": [
+      8533,
+      8573
+    ],
+    "destination": "modules/duplicate_audit/matching.py",
+    "class": "DuplicateMatchingMixin"
+  },
+  {
+    "method": "find_same_name_duplicates",
+    "original_lines": [
+      8575,
+      8592
+    ],
+    "destination": "modules/duplicate_audit/matching.py",
+    "class": "DuplicateMatchingMixin"
+  },
+  {
+    "method": "version_base_name",
+    "original_lines": [
+      8594,
+      8611
+    ],
+    "destination": "modules/duplicate_audit/matching.py",
+    "class": "DuplicateMatchingMixin"
+  },
+  {
+    "method": "find_version_like_duplicates",
+    "original_lines": [
+      8613,
+      8631
+    ],
+    "destination": "modules/duplicate_audit/matching.py",
+    "class": "DuplicateMatchingMixin"
+  },
+  {
+    "method": "find_same_hash_duplicates",
+    "original_lines": [
+      8633,
+      8738
+    ],
+    "destination": "modules/duplicate_audit/matching.py",
+    "class": "DuplicateMatchingMixin"
+  },
+  {
+    "method": "get_duplicate_hash_algorithm",
+    "original_lines": [
+      8740,
+      8743
+    ],
+    "destination": "modules/duplicate_audit/hashing.py",
+    "class": "DuplicateHashingMixin"
+  },
+  {
+    "method": "file_content_hash",
+    "original_lines": [
+      8745,
+      8763
+    ],
+    "destination": "modules/duplicate_audit/hashing.py",
+    "class": "DuplicateHashingMixin"
+  },
+  {
+    "method": "format_duplicate_report",
+    "original_lines": [
+      8765,
+      8779
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "quarantine_duplicates",
+    "original_lines": [
+      8781,
+      8880
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "undo_last_quarantine",
+    "original_lines": [
+      8882,
+      8883
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "apply_duplicate_selection_rule",
+    "original_lines": [
+      8885,
+      8922
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "preview_quarantine_manifest",
+    "original_lines": [
+      8924,
+      8960
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "update_duplicate_owner_filter_ui",
+    "original_lines": [
+      8962,
+      8986
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_duplicate_user_filter_ui",
+    "original_lines": [
+      8988,
+      8989
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "get_file_owner_record",
+    "original_lines": [
+      8991,
+      9052
+    ],
+    "destination": "modules/duplicate_audit/ownership.py",
+    "class": "DuplicateOwnershipMixin"
+  },
+  {
+    "method": "get_file_owner_username",
+    "original_lines": [
+      9054,
+      9055
+    ],
+    "destination": "modules/duplicate_audit/ownership.py",
+    "class": "DuplicateOwnershipMixin"
+  },
+  {
+    "method": "discover_duplicate_users",
+    "original_lines": [
+      9057,
+      9121
+    ],
+    "destination": "modules/duplicate_audit/ownership.py",
+    "class": "DuplicateOwnershipMixin"
+  },
+  {
+    "method": "populate_duplicate_owner_filter_combo",
+    "original_lines": [
+      9123,
+      9144
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "populate_duplicate_user_table",
+    "original_lines": [
+      9146,
+      9177
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "get_selected_duplicate_users",
+    "original_lines": [
+      9179,
+      9193
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "assign_duplicate_recommendations",
+    "original_lines": [
+      9195,
+      9204
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_duplicate_progress",
+    "original_lines": [
+      9206,
+      9244
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "append_duplicate_log",
+    "original_lines": [
+      9246,
+      9251
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "update_duplicate_selection_summary",
+    "original_lines": [
+      9253,
+      9279
+    ],
+    "destination": "modules/duplicate_audit/view.py",
+    "class": "DuplicateViewMixin"
+  },
+  {
+    "method": "write_duplicate_rows_csv",
+    "original_lines": [
+      9281,
+      9289
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "export_duplicate_reports",
+    "original_lines": [
+      9291,
+      9328
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "build_all_duplicate_report_rows",
+    "original_lines": [
+      9330,
+      9362
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "build_duplicate_owner_summary_rows",
+    "original_lines": [
+      9364,
+      9394
+    ],
+    "destination": "modules/duplicate_audit/reporting.py",
+    "class": "DuplicateReportingMixin"
+  },
+  {
+    "method": "build_quarantine_manifest_rows",
+    "original_lines": [
+      9396,
+      9432
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "export_quarantine_manifest",
+    "original_lines": [
+      9434,
+      9469
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "get_quarantine_base",
+    "original_lines": [
+      9472,
+      9478
+    ],
+    "destination": "modules/duplicate_audit/quarantine.py",
+    "class": "DuplicateQuarantineMixin"
+  },
+  {
+    "method": "build_preview_tab",
+    "original_lines": [
+      9487,
+      9492
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "build_report_tab",
+    "original_lines": [
+      9494,
+      9499
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "get_root",
+    "original_lines": [
+      9504,
+      9517
+    ],
+    "destination": "modules/project_setup/operations.py",
+    "class": "ProjectOperationsMixin"
+  },
+  {
+    "method": "get_project_branches",
+    "original_lines": [
+      9519,
+      9532
+    ],
+    "destination": "modules/project_setup/operations.py",
+    "class": "ProjectOperationsMixin"
+  },
+  {
+    "method": "create_project_structure",
+    "original_lines": [
+      9534,
+      9556
+    ],
+    "destination": "modules/project_setup/operations.py",
+    "class": "ProjectOperationsMixin"
+  },
+  {
+    "method": "get_study_root",
+    "original_lines": [
+      9558,
+      9571
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "get_selected_modalities",
+    "original_lines": [
+      9573,
+      9586
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "get_subject_ids_for_structure",
+    "original_lines": [
+      9588,
+      9595
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "get_session_ids_for_structure",
+    "original_lines": [
+      9597,
+      9601
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "create_study_structure",
+    "original_lines": [
+      9603,
+      9668
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "create_modality_subject_structure",
+    "original_lines": [
+      9670,
+      9689
+    ],
+    "destination": "modules/dataset_setup/operations.py",
+    "class": "DatasetOperationsMixin"
+  },
+  {
+    "method": "generate_tree_lines",
+    "original_lines": [
+      9691,
+      9697
+    ],
+    "destination": "core/preview.py",
+    "class": "PreviewMixin"
+  },
+  {
+    "method": "apply_style",
+    "original_lines": [
+      9702,
+      9977
+    ],
+    "destination": "ui/styles/theme.py",
+    "class": "ThemeMixin"
+  }
+]

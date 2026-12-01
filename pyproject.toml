@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nim-studio"
+version = "0.1.1b1"
+description = "NIM Studio: Neuroinformatics Management Studio"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+
+keywords = [
+    "neuroinformatics",
+    "BIDS",
+    "FAIR",
+    "data-management",
+    "research-data-management",
+    "neuroimaging",
+    "metadata",
+    "duplicate-detection"
+]
+
+authors = [
+    {name = "Sara Monteiro"}
+]
+
+maintainers = [
+    {name = "Sara Monteiro"}
+]
+
+dependencies = [
+    "PySide6>=6.7",
+    "blake3>=0.4",
+    "openpyxl>=3.1",
+    "pydicom>=2.4",
+    "nibabel>=5.0",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "pywin32>=305; platform_system == 'Windows'"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "build",
+    "twine",
+    "pyinstaller"
+]
+
+[project.scripts]
+nim-studio = "nim_studio.app:main"
+
+[project.gui-scripts]
+nim-studio-gui = "nim_studio.app:main"
+
+[project.urls]
+Documentation = "https://nim-studio.readthedocs.io/"
+Repository = "https://github.com/NIM-Studio/nim-studio"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nim_studio = [
+    "assets/*",
+    "legal/*",
+    "legal/third_party/**/*",
+    "docs/build/html/*",
+    "docs/build/html/**/*"
+]

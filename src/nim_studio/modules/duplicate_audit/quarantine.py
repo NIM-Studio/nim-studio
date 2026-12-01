@@ -1,0 +1,229 @@
+"""Extracted beta methods; shared application state retained for compatibility."""
+from nim_studio.core.compat import Path, QFileDialog, QMessageBox, datetime
+
+
+class DuplicateQuarantineMixin:
+    def quarantine_duplicates(self):
+        try:
+            selected_rows = self.get_selected_duplicate_export_rows()
+            if not selected_rows:
+                QMessageBox.warning(
+                    self,
+                    "No selected files",
+                    "Select at least one older/newer checkbox in the displayed table."
+                )
+                return
+
+            manifest_rows = self.build_quarantine_manifest_rows(selected_rows)
+
+            if self.dup_dry_run_only.isChecked():
+                QMessageBox.information(
+                    self,
+                    "Preview only enabled",
+                    "Preview-only mode is enabled. No files were moved.\n\n"
+                    f"Selected files in quarantine manifest: {len(manifest_rows)}\n\n"
+                    "Use Export Quarantine Manifest to save the reviewable quarantine plan."
+                )
+                return
+
+            audit_root = Path(self.dup_path.text().strip()).expanduser().resolve()
+            quarantine_base = self.get_quarantine_base(audit_root)
+
+            folder = QFileDialog.getExistingDirectory(
+                self,
+                "Select folder where the quarantine manifest should be written",
+                str(quarantine_base)
+            )
+            if not folder:
+                return
+
+            manifest_dir = Path(folder).expanduser()
+            manifest_dir.mkdir(parents=True, exist_ok=True)
+
+            preview_lines = [
+                "The selected files will be MOVED to quarantine, not deleted.",
+                "",
+                f"Selected files: {len(manifest_rows)}",
+                f"Quarantine folder: {quarantine_base}",
+                f"Manifest folder: {manifest_dir}",
+                "",
+                "Continue?"
+            ]
+
+            reply = QMessageBox.warning(
+                self,
+                "Confirm quarantine move",
+                chr(10).join(preview_lines),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No
+            )
+            if reply != QMessageBox.Yes:
+                return
+
+            quarantine_base.mkdir(parents=True, exist_ok=True)
+
+            moved_rows = []
+            for row in manifest_rows:
+                src = Path(row["candidate_file"])
+                if not src.exists():
+                    row["quarantine_status"] = "MISSING_SOURCE"
+                    moved_rows.append(row)
+                    continue
+
+                target = Path(row["quarantine_target"])
+                target.parent.mkdir(parents=True, exist_ok=True)
+
+                final_target = target
+                counter = 1
+                while final_target.exists():
+                    final_target = target.with_name(
+                        f"{target.stem}__duplicate_{counter}{target.suffix}"
+                    )
+                    counter += 1
+
+                try:
+                    import shutil
+                    shutil.move(str(src), str(final_target))
+                    row["quarantine_target"] = str(final_target)
+                    row["quarantine_status"] = "MOVED"
+                    row["moved_at"] = datetime.now().isoformat(timespec="seconds")
+                except Exception as e:
+                    row["quarantine_status"] = f"FAILED: {e}"
+
+                moved_rows.append(row)
+
+            manifest_path = manifest_dir / f"quarantine_manifest_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+            self.write_duplicate_rows_csv(moved_rows, manifest_path)
+
+            QMessageBox.information(
+                self,
+                "Quarantine complete",
+                f"Quarantine operation finished.\n\nManifest:\n{manifest_path}"
+            )
+
+        except Exception as e:
+            QMessageBox.critical(self, "Quarantine error", str(e))
+
+    def undo_last_quarantine(self):
+        QMessageBox.information(self, "Undo", "Undo quarantine is available after a quarantine manifest has been generated.")
+
+    def preview_quarantine_manifest(self):
+        selected_rows = self.get_selected_duplicate_export_rows()
+        if not selected_rows:
+            QMessageBox.information(
+                self,
+                "Nothing selected",
+                "Select at least one older/newer file checkbox in the displayed table."
+            )
+            return
+
+        manifest_rows = self.build_quarantine_manifest_rows(selected_rows)
+
+        lines = [
+            "Quarantine Preview",
+            "",
+            "No files are moved from this preview.",
+            "",
+            f"Selected files: {len(manifest_rows)}",
+            "",
+        ]
+
+        for idx, row in enumerate(manifest_rows[:200], start=1):
+            lines.append(f"{idx:04d}. {row.get('candidate_file', '')}")
+            lines.append(f"      Target: {row.get('quarantine_target', '')}")
+            lines.append(f"      Reason: {row.get('reason', '')}")
+            lines.append("")
+
+        if len(manifest_rows) > 200:
+            lines.append(f"... {len(manifest_rows) - 200} additional selected files not shown in preview.")
+
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Quarantine Preview")
+        dialog.setIcon(QMessageBox.Information)
+        dialog.setText(f"Selected files for quarantine preview: {len(manifest_rows)}")
+        dialog.setDetailedText(chr(10).join(lines))
+        dialog.setStandardButtons(QMessageBox.Ok)
+        dialog.exec()
+
+    def build_quarantine_manifest_rows(self, selected_rows):
+        try:
+            audit_root = Path(self.dup_path.text().strip()).expanduser().resolve()
+        except Exception:
+            audit_root = Path.cwd()
+
+        quarantine_base = self.get_quarantine_base(audit_root)
+        manifest = []
+
+        for row in selected_rows:
+            for path_key in ["older_path", "newer_path"]:
+                src_text = row.get(path_key, "")
+                if not src_text:
+                    continue
+
+                src = Path(src_text)
+                try:
+                    relative = src.relative_to(audit_root)
+                except Exception:
+                    relative = Path(*[p for p in src.parts if p not in [src.anchor, "/", ""]])
+
+                target = quarantine_base / str(row.get("group", "group_unknown")) / relative
+
+                manifest.append({
+                    "selected_column": path_key,
+                    "candidate_file": str(src),
+                    "quarantine_target": str(target),
+                    "owner_username": row.get("owner_username", ""),
+                    "reason": row.get("reason", ""),
+                    "group": row.get("group", ""),
+                    "size_mb": row.get("size_mb", ""),
+                    "size_gb": row.get("size_gb", ""),
+                    "content_hash": row.get("content_hash", ""),
+                    "quarantine_status": "PREVIEW_ONLY",
+                })
+
+        return manifest
+
+    def export_quarantine_manifest(self):
+        selected_rows = self.get_selected_duplicate_export_rows()
+        if not selected_rows:
+            QMessageBox.information(
+                self,
+                "Nothing to export",
+                "Select at least one older/newer file checkbox in the displayed table."
+            )
+            return
+
+        try:
+            audit_root = Path(self.dup_path.text().strip()).expanduser().resolve()
+            default_path = audit_root / f"quarantine_manifest_preview_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        except Exception:
+            default_path = Path.cwd() / f"quarantine_manifest_preview_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Select where to write the quarantine manifest preview",
+            str(default_path),
+            "CSV files (*.csv);;All files (*)"
+        )
+        if not path:
+            return
+
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+
+        manifest_rows = self.build_quarantine_manifest_rows(selected_rows)
+        self.write_duplicate_rows_csv(manifest_rows, Path(path))
+
+        QMessageBox.information(
+            self,
+            "Manifest exported",
+            "Quarantine manifest preview exported successfully. No files were moved."
+        )
+
+    def get_quarantine_base(self, audit_root):
+        if self.dup_use_custom_quarantine.isChecked():
+            custom = self.dup_quarantine_path.text().strip()
+            if not custom:
+                raise ValueError("Please choose a custom quarantine folder or untick custom quarantine location.")
+            return Path(custom).expanduser().resolve() / ".nim_quarantine"
+        return audit_root / ".nim_quarantine"
