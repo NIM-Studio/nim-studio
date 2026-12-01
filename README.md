@@ -1,6 +1,6 @@
 
 <p align="center">
-  <img src="./assets/NIM_marquee_transp%20(1).png"
+  <img src="./assets/NIM_marquee_transp%20.png"
        alt="NIM Studio"
        width="100%" />
 </p>
@@ -502,5 +502,11 @@ contact the official NIM Studio development channel:
 *Neuroinformatics Management Studio*
 
 `LOCAL-FIRST` · `BIDS-ALIGNED` · `REVIEWABLE` · `REPRODUCIBLE` · `OPEN-SOURCE`
+
+<p align="center">
+  <img src="./assets/ICM_logo.png"
+       alt="ICM logo"
+       width="30%" />
+</p>
 
 </div>
