@@ -5,6 +5,7 @@
   <img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0">
   <img src="https://img.shields.io/badge/status-Beta-orange" alt="Beta">
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platforms">
+  [![Baseline checks](https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml/badge.svg)](https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml)
 </div>
 
 ---
