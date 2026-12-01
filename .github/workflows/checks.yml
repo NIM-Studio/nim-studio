@@ -1,4 +1,4 @@
-﻿name: Baseline checks
+name: Baseline checks
 
 on:
   push:
@@ -55,6 +55,16 @@ jobs:
       - name: Run functional and integration tests
         run: |
           python -m pytest tests -v --tb=short --cov=src/nim_studio --cov-report=term --cov-report=xml:coverage.xml --cov-report=html --junitxml=test-results.xml
+
+      - name: Upload coverage to Codecov
+        if: success() && runner.os == 'Linux' && github.ref == 'refs/heads/main'
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
+          verbose: true
 
       - name: Upload test and coverage reports
         if: always()
