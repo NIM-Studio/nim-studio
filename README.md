@@ -44,9 +44,10 @@
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-GPL--3.0--only-5A3BFF?style=flat-square&logo=gnu&logoColor=white"
          alt="Licence" />
-  </a>
-  <img src="https://img.shields.io/badge/Codecov-coverage-F01F7A?style=flat-square&logo=codecov&logoColor=white"
+  <a href="https://app.codecov.io/gh/NIM-Studio/nim-studio">
+  <img src="https://img.shields.io/codecov/c/github/NIM-Studio/nim-studio/main?style=flat-square&logo=codecov&logoColor=white&color=F01F7A"
        alt="Codecov" />
+</a>
   <img src="https://img.shields.io/github/actions/workflow/status/NIM-Studio/nim-studio/ruff.yml?branch=main&style=flat-square&logo=ruff&logoColor=white&label=Ruff&color=7668B5"
        alt="Ruff" />
   <a href="https://nim-studio.readthedocs.io/">
