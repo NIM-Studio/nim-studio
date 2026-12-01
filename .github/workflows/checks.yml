@@ -1,4 +1,4 @@
-﻿name: Baseline checks
+name: Baseline checks
 
 on:
   push:
@@ -30,6 +30,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+
+      - name: Validate legal resources
+        run: python scripts/sync_legal.py --check
 
       - name: Install test dependencies
         run: python -m pip install pytest

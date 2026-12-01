@@ -41,11 +41,35 @@ jobs:
         with:
           python-version: '3.14.5'
 
+      - name: Synchronize legal resources
+        run: |
+          python scripts/sync_legal.py
+          python scripts/sync_legal.py --check
+
       - name: Install build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install . pytest pyinstaller==6.21.0 Pillow==12.3.0
           python -m pip check
+
+      - name: Record build environment
+        shell: bash
+        run: |
+          mkdir -p build-provenance
+          python --version > build-provenance/python-version.txt
+          python -m pip freeze --all > build-provenance/installed-packages.txt
+          python -m pip list --format=json > build-provenance/packages.json
+          python -c "import platform; print(platform.platform()); print(platform.machine())" > build-provenance/platform.txt
+          echo "$GITHUB_SHA" > build-provenance/source-commit.txt
+          echo "$GITHUB_RUN_ID" > build-provenance/workflow-run.txt
+
+      - name: Upload build provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-inventory-${{ matrix.platform }}
+          path: build-provenance/
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Validate source
         run: |
