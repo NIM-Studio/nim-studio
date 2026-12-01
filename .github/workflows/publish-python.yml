@@ -1,0 +1,125 @@
+﻿name: Publish Python distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Distribution target"
+        required: true
+        default: "testpypi"
+        type: choice
+        options:
+          - testpypi
+          - pypi
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTEST_QT_API: pyside6
+
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.5'
+
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libdbus-1-3
+
+      - name: Validate legal resources
+        run: python scripts/sync_legal.py --check
+
+      - name: Install development dependencies
+        run: |
+          python -m pip install . pytest pytest-qt build twine ruff==0.17.6
+          python -m pip check
+
+      - name: Run Ruff
+        run: python -m ruff check src/nim_studio scripts tests
+
+      - name: Run regression tests
+        run: python -m pytest -q tests
+
+      - name: Build Python distributions
+        run: python -m build --outdir dist/python
+
+      - name: Validate distribution metadata
+        run: python -m twine check --strict dist/python/*
+
+      - name: Test independent wheel installation
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/nim-wheel-test"
+          TEST_PYTHON="$RUNNER_TEMP/nim-wheel-test/bin/python"
+          "$TEST_PYTHON" -m pip install dist/python/*.whl
+          "$TEST_PYTHON" -m pip check
+
+          cd "$RUNNER_TEMP"
+          "$TEST_PYTHON" -c "from nim_studio.app import main; print('Application import successful')"
+          "$TEST_PYTHON" -c "from PySide6.QtWidgets import QApplication; from nim_studio.ui.main_window import NIMStudio; app = QApplication([]); window = NIMStudio(); print(window.windowTitle()); window.close()"
+
+      - name: Upload Python distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/python/
+          if-no-files-found: error
+
+  publish-testpypi:
+    needs: build
+    if: inputs.target == 'testpypi' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/nim-studio/
+
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    needs: build
+    if: inputs.target == 'pypi' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    environment:
+      name: pypi
+      url: https://pypi.org/project/nim-studio/
+
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
