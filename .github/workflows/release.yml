@@ -1,0 +1,74 @@
+﻿name: Prepare NIM Studio release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful executable build run ID
+        required: true
+        default: '46655056168'
+      release_tag:
+        description: Unique release tag
+        required: true
+        default: 'v0.1.1-beta.1'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify successful source build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          test "$(jq -r '.conclusion' run.json)" = "success"
+          test "$(jq -r '.name' run.json)" = "Build NIM Studio executables"
+          test "$(jq -r '.head_branch' run.json)" = "main"
+          echo "BUILD_SHA=$(jq -r '.head_sha' run.json)" >> "$GITHUB_ENV"
+
+      - name: Download executable packages
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          pattern: NIM-Studio-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Verify distribution files
+        shell: bash
+        run: |
+          cd release-assets
+          test -f NIM-Studio-v0.1.1-beta-Windows.exe
+          test -f NIM-Studio-v0.1.1-beta-macOS-Intel-unsigned.dmg
+          test -f NIM-Studio-v0.1.1-beta-macOS-AppleSilicon-unsigned.dmg
+          test -f NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage
+          chmod +x *.AppImage
+          sha256sum *.exe *.dmg *.AppImage > SHA256SUMS.txt
+          ls -lh
+
+      - name: Create draft GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$BUILD_SHA" \
+            --title "NIM Studio $RELEASE_TAG" \
+            --draft \
+            --prerelease \
+            --notes "Cross-platform beta distribution of Neuroinformatics Management Studio. Built from commit $BUILD_SHA. See packaging/README.md for installation instructions." \
+            release-assets/*.exe \
+            release-assets/*.dmg \
+            release-assets/*.AppImage \
+            release-assets/SHA256SUMS.txt
+
