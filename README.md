@@ -37,8 +37,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/PyPI-distribution-3775A9?style=flat-square&logo=pypi&logoColor=white"
+ <a href="https://pypi.org/project/nim-studio/">
+  <img src="https://img.shields.io/pypi/v/nim-studio?include_prereleases&style=flat-square&logo=pypi&logoColor=white&color=3775A9"
        alt="PyPI" />
+</a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-GPL--3.0--only-5A3BFF?style=flat-square&logo=gnu&logoColor=white"
          alt="Licence" />
