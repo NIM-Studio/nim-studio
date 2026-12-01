@@ -1,191 +1,197 @@
+<div align="center">
+  <img src="../src/nim_studio/assets/NIMlogo.png"
+       alt="NIM Studio" width="220">
 
-<p align="center">
-  <img src="../assets/NIM_marquee_transp.png"
-       alt="NIM Studio"
-       width="100%" />
-</p>
+  <h1>Download & Installation</h1>
 
-<h1 align="center">Download & Installation</h1>
+  <p>
+    <strong>Neuroinformatics Management Studio</strong><br>
+    Cross-platform desktop application for research data management
+  </p>
 
-<p align="center">
-  <strong>Neuroinformatics Management Studio</strong><br>
-  Cross-platform software for research data management and neuroinformatics
-</p>
-
-<p align="center">
   <a href="../LICENSE">
-    <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--only-5A3BFF?style=flat-square&logo=gnu&logoColor=white" alt="Licence" />
+    <img src="https://img.shields.io/badge/license-GPL--3.0--only-5A3BFF" alt="Licence">
   </a>
   <a href="https://pypi.org/project/nim-studio/">
-    <img src="https://img.shields.io/pypi/v/nim-studio?include_prereleases&style=flat-square&logo=pypi&logoColor=white&color=3775A9" alt="PyPI" />
+    <img src="https://img.shields.io/pypi/v/nim-studio?include_prereleases&logo=pypi&logoColor=white&color=3775A9" alt="PyPI">
   </a>
-  <img src="https://img.shields.io/badge/STATUS-BETA-7A2CFF?style=flat-square" alt="Beta" />
-  <img src="https://img.shields.io/badge/PLATFORMS-Windows%20%7C%20macOS%20%7C%20Linux-158FE8?style=flat-square" alt="Platforms" />
-</p>
+  <img src="https://img.shields.io/badge/status-Beta-orange" alt="Beta">
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Platforms">
+</div>
 
 <p align="center">
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml">
-    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml/badge.svg" alt="Executable builds" />
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/build.yml/badge.svg" alt="Executable builds">
   </a>
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml">
-    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml/badge.svg" alt="Release preparation" />
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/release.yml/badge.svg" alt="Release preparation">
   </a>
   <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/publish-python.yml">
-    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/publish-python.yml/badge.svg" alt="Python distribution" />
+    <img src="https://github.com/NIM-Studio/nim-studio/actions/workflows/publish-python.yml/badge.svg" alt="Python distribution">
   </a>
 </p>
 
 <p align="center">
   <a href="./NIM-Studio_Installation_Guide.pdf">
-    <img src="https://img.shields.io/badge/INSTALLATION%20GUIDE-PDF-158FE8?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installation Guide PDF" />
-  </a>
-  <a href="https://nim-studio.readthedocs.io/">
-    <img src="https://img.shields.io/badge/USER-DOCUMENTATION-00A8B8?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation" />
+    <img src="https://img.shields.io/badge/INSTALLATION%20GUIDE-PDF-158FE8?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Installation Guide PDF">
   </a>
 </p>
 
 ---
+
 
 ## Distribution methods
 
-NIM Studio is available through standalone desktop distributions,
-the Python Package Index (PyPI), isolated Python application
-environments and direct source-code installation.
-
-<table>
+<div align="center">
+<table width="100%">
 <tr>
-<td width="50%" valign="top" align="center">
-
-<a href="#standalone-desktop-application">
-  <img src="https://img.shields.io/badge/DESKTOP-STANDALONE-5A3BFF?style=for-the-badge&logo=github&logoColor=white" alt="Standalone" />
-</a>
-
-### Standalone application
-
-**General users**
-
-Windows · macOS · Linux
-
-`.exe` · `.dmg` · `.AppImage`
-
-No separate Python installation required.
-
-<a href="#standalone-desktop-application">Download application</a>
-
-</td>
-<td width="50%" valign="top" align="center">
-
-<a href="#python-package-pypi">
-  <img src="https://img.shields.io/badge/PYTHON-PyPI-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI" />
-</a>
-
-### Python package
-
-**Python users**
-
-Windows · macOS · Linux
-
-`pip install`
-
-Dedicated virtual environment.
-
-<a href="#python-package-pypi">Install Python package</a>
-
-</td>
+  <td width="25%" align="center">
+    <img src="https://img.shields.io/badge/DESKTOP-5A3BFF?style=for-the-badge&logo=github&logoColor=white" alt="Desktop" />
+  </td>
+  <td width="25%" align="center">
+    <img src="https://img.shields.io/badge/PYTHON-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="Python" />
+  </td>
+  <td width="25%" align="center">
+    <img src="https://img.shields.io/badge/ISOLATED-7668B5?style=for-the-badge&logo=python&logoColor=white" alt="Isolated" />
+  </td>
+  <td width="25%" align="center">
+    <img src="https://img.shields.io/badge/DEVELOPMENT-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Development" />
+  </td>
 </tr>
+
 <tr>
-<td width="50%" valign="top" align="center">
+  <td align="center"><h3>Standalone</h3></td>
+  <td align="center"><h3>PyPI</h3></td>
+  <td align="center"><h3>pipx</h3></td>
+  <td align="center"><h3>Source code</h3></td>
+</tr>
 
-<a href="#isolated-application-pipx">
-  <img src="https://img.shields.io/badge/APPLICATION-pipx-7668B5?style=for-the-badge&logo=python&logoColor=white" alt="pipx" />
-</a>
+<tr>
+  <td align="center"><strong>General users</strong></td>
+  <td align="center"><strong>Python users</strong></td>
+  <td align="center"><strong>Terminal users</strong></td>
+  <td align="center"><strong>Developers</strong></td>
+</tr>
 
-### Isolated application
+<tr>
+  <td align="center" valign="middle">
+    <code>.exe</code> · <code>.dmg</code><br>
+    <code>.AppImage</code>
+  </td>
+  <td align="center" valign="middle">
+    <code>pip install</code>
+  </td>
+  <td align="center" valign="middle">
+    <code>pipx install</code>
+  </td>
+  <td align="center" valign="middle">
+    <code>git clone</code>
+  </td>
+</tr>
 
-**Command-line users**
+<tr>
+  <td colspan="4" align="center">
+    <strong>Windows · macOS · Linux</strong>
+  </td>
+</tr>
 
-Managed Python environment
+<tr>
+  <td align="center" valign="middle">
+    Self-contained<br>
+    desktop application
+  </td>
+  <td align="center" valign="middle">
+    Dedicated Python<br>
+    virtual environment
+  </td>
+  <td align="center" valign="middle">
+    Automatically managed<br>
+    application environment
+  </td>
+  <td align="center" valign="middle">
+    Editable installation<br>
+    with development access
+  </td>
+</tr>
 
-`pipx install`
+<tr>
+  <td align="center">
+    No Python required
+  </td>
+  <td align="center">
+    Python required
+  </td>
+  <td align="center">
+    Python + pipx required
+  </td>
+  <td align="center">
+    Python + Git required
+  </td>
+</tr>
 
-Automatic dependency isolation.
-
-<a href="#isolated-application-pipx">Install with pipx</a>
-
-</td>
-<td width="50%" valign="top" align="center">
-
-<a href="#source-code-installation">
-  <img src="https://img.shields.io/badge/SOURCE-DEVELOPMENT-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Source code" />
-</a>
-
-### Source installation
-
-**Developers and contributors**
-
-Editable Python installation
-
-`git clone`
-
-Full access to the software source code.
-
-<a href="#source-code-installation">Install from source</a>
-
-</td>
+<tr>
+  <td align="center">
+    <a href="#choose-your-download">
+      <img src="https://img.shields.io/badge/DOWNLOAD-5A3BFF?style=for-the-badge" alt="Download" />
+    </a>
+  </td>
+  <td align="center">
+    <a href="#python-package-pypi">
+      <img src="https://img.shields.io/badge/INSTALL-3775A9?style=for-the-badge" alt="Install via PyPI" />
+    </a>
+  </td>
+  <td align="center">
+    <a href="#isolated-application-pipx">
+      <img src="https://img.shields.io/badge/INSTALL-7668B5?style=for-the-badge" alt="Install via pipx" />
+    </a>
+  </td>
+  <td align="center">
+    <a href="#source-code-installation">
+      <img src="https://img.shields.io/badge/EXPLORE-24292F?style=for-the-badge" alt="Source installation" />
+    </a>
+  </td>
 </tr>
 </table>
+</div>
 
 ---
 
-## Standalone desktop application
+## Choose your download
 
 **Current standalone release:** `v0.1.1-beta`
 
-<p align="center">
-  <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-Windows.exe">
-    <img src="https://img.shields.io/badge/WINDOWS-x64-356CFF?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
-  </a>
-  <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-macOS-Intel.dmg">
-    <img src="https://img.shields.io/badge/macOS-INTEL-5A3BFF?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Intel" />
-  </a>
-  <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-macOS-AppleSilicon.dmg">
-    <img src="https://img.shields.io/badge/macOS-APPLE%20SILICON-7A2CFF?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Apple Silicon" />
-  </a>
-  <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage">
-    <img src="https://img.shields.io/badge/LINUX-x86__64-158FE8?style=for-the-badge&logo=linux&logoColor=white" alt="Linux" />
-  </a>
-</p>
+Select the distribution corresponding to your operating system
+and processor architecture.
 
-| Operating system | Architecture | Distribution |
-| --- | --- | --- |
-| Windows | x86_64 | `.exe` |
-| macOS — Intel | x86_64 | `.dmg` |
-| macOS — Apple Silicon | ARM64 | `.dmg` |
-| Linux | x86_64 | `.AppImage` |
+| Operating system | Architecture | Format | Download |
+| :--- | :--- | :--- | :---: |
+| 🪟 Windows | 64-bit / x86_64 | `.exe` | <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-Windows.exe"><img src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-356CFF?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows" /></a> |
+| 🍎 macOS — Intel | x86_64 | `.dmg` | <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-macOS-Intel.dmg"><img src="https://img.shields.io/badge/DOWNLOAD-INTEL-5A3BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS Intel" /></a> |
+| 🍎 macOS — Apple Silicon | ARM64 | `.dmg` | <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-macOS-AppleSilicon.dmg"><img src="https://img.shields.io/badge/DOWNLOAD-APPLE%20SILICON-7A2CFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Apple Silicon" /></a> |
+| 🐧 Linux | x86_64 | `.AppImage` | <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage"><img src="https://img.shields.io/badge/DOWNLOAD-LINUX-158FE8?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux" /></a> |
 
-Standalone distributions bundle Python, Qt, application resources
-and required Python dependencies. No separate Python or Git
-installation is required.
+The standalone distributions bundle Python, Qt, application
+resources and required Python dependencies. No separate Python,
+Git or development environment is required.
 
-Operating-system compatibility and system library requirements may
-vary according to the host environment.
+Operating-system compatibility and system library requirements
+may vary. Consult the release notes for validated configurations.
 
 <p align="center">
   <a href="https://github.com/NIM-Studio/nim-studio/releases">
-    <img src="https://img.shields.io/badge/ALL-RELEASES-24292F?style=flat-square&logo=github&logoColor=white" alt="All releases" />
+    <img src="https://img.shields.io/badge/All%20Releases-24292F?style=flat-square&logo=github&logoColor=white" alt="All releases" />
   </a>
   <a href="https://github.com/NIM-Studio/nim-studio/releases/download/v0.1.1-beta/SHA256SUMS.txt">
-    <img src="https://img.shields.io/badge/SHA256-CHECKSUMS-1594C6?style=flat-square" alt="Checksums" />
+    <img src="https://img.shields.io/badge/SHA256-Checksums-1594C6?style=flat-square" alt="Checksums" />
   </a>
   <a href="../CHANGELOG.md">
-    <img src="https://img.shields.io/badge/RELEASE-CHANGELOG-356CFF?style=flat-square" alt="Changelog" />
+    <img src="https://img.shields.io/badge/Changelog-356CFF?style=flat-square" alt="Changelog" />
   </a>
 </p>
 
-Select the executable asset corresponding to your platform,
-rather than the automatically generated source-code archives.
 
 ---
+
 
 ### Windows
 
