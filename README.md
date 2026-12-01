@@ -1,6 +1,5 @@
-
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NIM-Studio/Beta-Version_0.1.0-beta/main/assets/NIM_marquee_transp.png"
+  <img src="./assets/NIM_marquee_transp%20(1).png"
        alt="NIM Studio"
        width="100%" />
 </p>
