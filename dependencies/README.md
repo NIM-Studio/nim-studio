@@ -56,3 +56,33 @@ and the [NIM Studio licence](../LICENSE).
 - [Installation and packages](../packaging/README.md)
 - [Software releases](https://github.com/NIM-Studio/nim-studio/releases)
 - [Documentation](https://nim-studio.readthedocs.io/)
+
+## Executable build constraints
+
+The platform-specific files under `constraints/` define exact
+versions for dependencies recovered from the successful
+v0.1.1-beta executable builds.
+
+The automated build workflow selects the applicable constraints
+according to the target platform.
+
+These constraints control recorded dependency versions but are
+not complete hash-verified dependency lockfiles.
+
+## Automated build provenance
+
+Each executable build records:
+
+- Python version
+- Installed Python distributions
+- Machine-readable dependency metadata
+- Operating system and architecture
+- Source-code commit
+- GitHub Actions run identifier
+- Available third-party licence metadata and notices
+
+The resulting build-provenance artifacts are uploaded separately
+from executable distribution assets.
+
+Installed-distribution inventories must be distinguished from
+verified inventories of components contained in the final binaries.

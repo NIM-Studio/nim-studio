@@ -47,9 +47,26 @@ jobs:
           python scripts/sync_legal.py --check
 
       - name: Install build dependencies
+        shell: bash
+        env:
+          BUILD_PLATFORM: ${{ matrix.platform }}
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install . pytest pyinstaller==6.21.0 Pillow==12.3.0
+          case "$BUILD_PLATFORM" in
+            Windows) CONSTRAINTS=windows-x86_64.txt ;;
+            macOS-Intel) CONSTRAINTS=macos-intel.txt ;;
+            macOS-AppleSilicon) CONSTRAINTS=macos-arm64.txt ;;
+            Linux) CONSTRAINTS=linux-x86_64.txt ;;
+            *) exit 1 ;;
+          esac
+
+          CONSTRAINTS="dependencies/constraints/$CONSTRAINTS"
+
+          python -m pip install pip==26.3
+          python -m pip install \
+            --constraint "$CONSTRAINTS" \
+            --build-constraint "$CONSTRAINTS" \
+            . pytest pyinstaller==6.21.0 Pillow==12.3.0
+
           python -m pip check
 
       - name: Record build environment
@@ -62,6 +79,9 @@ jobs:
           python -c "import platform; print(platform.platform()); print(platform.machine())" > build-provenance/platform.txt
           echo "$GITHUB_SHA" > build-provenance/source-commit.txt
           echo "$GITHUB_RUN_ID" > build-provenance/workflow-run.txt
+
+      - name: Collect third-party licence information
+        run: python scripts/collect_licenses.py
 
       - name: Upload build provenance
         uses: actions/upload-artifact@v4

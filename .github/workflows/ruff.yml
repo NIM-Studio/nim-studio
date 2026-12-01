@@ -1,0 +1,42 @@
+name: Ruff code quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Ruff
+        run: python -m pip install ruff==0.17.6==0.17.6==0.17.6==0.17.6
+
+      - name: Record Ruff version
+        run: python -m ruff --version
+
+      - name: Run baseline linting
+        run: python -m ruff check src/nim_studio scripts tests
+
+      - name: Extended diagnostic report
+        if: always()
+        continue-on-error: true
+        run: |
+          python -m ruff check src/nim_studio scripts tests --select E,F --statistics

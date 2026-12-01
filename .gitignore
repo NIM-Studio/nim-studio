@@ -36,3 +36,8 @@ Thumbs.db
 *.app/
 *.sparsebundle/
 *.zip
+
+# Generated build provenance
+/build-provenance/
+
+/coverage.xml
