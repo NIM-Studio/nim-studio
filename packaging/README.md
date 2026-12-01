@@ -2,7 +2,7 @@
   <img src="../src/nim_studio/assets/NIMlogo.png"
        alt="NIM Studio" width="220">
 
-  <h1>Download & Installation</h1>
+  <h1>Download & Setup</h1>
 
   <p>
     <strong>Neuroinformatics Management Studio</strong><br>
