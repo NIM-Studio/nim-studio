@@ -480,9 +480,7 @@ For questions concerning:
 
 `SOFTWARE DEVELOPMENT` · `RESEARCH COLLABORATION` · `TECHNICAL SUPPORT` · `FEATURE REQUESTS` · `SECURITY`
 
-contact the official NIM Studio development channel:
-
-**info.nim.studio@gmail.com**
+contact the official NIM Studio development channel: **info.nim.studio@gmail.com**.
 
 For commercial licensing requests, additionally contact **ip@icm-institute.org**.
 
