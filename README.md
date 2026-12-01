@@ -44,9 +44,9 @@
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-GPL--3.0--only-5A3BFF?style=flat-square&logo=gnu&logoColor=white"
          alt="Licence" />
-  <a href="https://codecov.io/github/NIM-Studio/nim-studio">
-    <img src="https://codecov.io/github/NIM-Studio/nim-studio/graph/badge.svg?token=99CAXASDHU"
-         alt="Codecov" />
+  <a href="https://github.com/NIM-Studio/nim-studio/actions/workflows/checks.yml">
+    <img src="https://img.shields.io/badge/Tests-75%2F75%20passed-F01F7A?style=flat-square&logo=pytest&logoColor=white"
+         alt="Tests" />
   </a>
   <img src="https://img.shields.io/github/actions/workflow/status/NIM-Studio/nim-studio/ruff.yml?branch=main&style=flat-square&logo=ruff&logoColor=white&label=Ruff&color=7668B5"
        alt="Ruff" />
