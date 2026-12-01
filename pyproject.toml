@@ -45,6 +45,7 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-cov",
+    "pytest-qt",
     "ruff",
     "build",
     "twine",

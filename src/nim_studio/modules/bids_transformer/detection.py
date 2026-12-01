@@ -338,7 +338,7 @@ class TransformerDetectionMixin:
         return value
 
     def get_bids_entity_from_name(self, file_path, entity):
-        text = str(file_path)
+        text = str(file_path).replace("\\", "/")
         pattern = rf"(?:^|[\/_]){entity}-([A-Za-z0-9+]+)(?=[_\/.]|$)"
         matches = re.findall(pattern, text)
         if matches:
@@ -373,7 +373,7 @@ class TransformerDetectionMixin:
     def extract_transformer_suffix(self, file_path):
         name = file_path.name
         lower = name.lower()
-        for ending in [".nii.gz", ".tsv.gz", ".json.txt", ".nii", ".json", ".tsv", ".bvec", ".bval", ".csv", ".txt"]:
+        for ending in [".nii.gz", ".tsv.gz", ".json.txt", ".nii", ".json", ".tsv", ".bvec", ".bval", ".csv", ".txt", ".edf", ".bdf", ".vhdr", ".vmrk", ".eeg", ".fif", ".set", ".fdt", ".nwb", ".mefd", ".snirf"]:
             if lower.endswith(ending):
                 name = name[:-len(ending)]
                 break

@@ -41,3 +41,7 @@ Thumbs.db
 /build-provenance/
 
 /coverage.xml
+/htmlcov/
+/.coverage
+/.coverage.*
+/test-results.xml
