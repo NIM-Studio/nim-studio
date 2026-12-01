@@ -45,7 +45,7 @@
   </a>
   <img src="https://img.shields.io/badge/Codecov-coverage-F01F7A?style=flat-square&logo=codecov&logoColor=white"
        alt="Codecov" />
-  <img src="https://img.shields.io/badge/Ruff-code%20quality-7668B5?style=flat-square&logo=ruff&logoColor=white"
+  <img src="https://img.shields.io/github/actions/workflow/status/NIM-Studio/nim-studio/ruff.yml?branch=main&style=flat-square&logo=ruff&logoColor=white&label=Ruff&color=7668B5"
        alt="Ruff" />
   <a href="https://nim-studio.readthedocs.io/">
     <img src="https://img.shields.io/badge/Docs-Read%20the%20Docs-1682D4?style=flat-square&logo=readthedocs&logoColor=white"
