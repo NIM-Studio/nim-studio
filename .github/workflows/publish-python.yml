@@ -1,4 +1,4 @@
-﻿name: Publish Python distribution
+name: Publish Python distribution
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     env:
       QT_QPA_PLATFORM: offscreen
@@ -83,7 +83,7 @@ jobs:
   publish-testpypi:
     needs: build
     if: inputs.target == 'testpypi' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     environment:
       name: testpypi
@@ -106,7 +106,7 @@ jobs:
   publish-pypi:
     needs: build
     if: inputs.target == 'pypi' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     environment:
       name: pypi
