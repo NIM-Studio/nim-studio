@@ -60,9 +60,9 @@
 </tr>
 
 <tr>
-  <td align="center"><h3>Standalone</h3></td>
-  <td align="center"><h3>PyPI</h3></td>
-  <td align="center"><h3>pipx</h3></td>
+  <td align="center"><h3>Local Desktop GUI</h3></td>
+  <td align="center"><h3>Python Package</h3></td>
+  <td align="center"><h3>Terminal CLI</h3></td>
   <td align="center"><h3>Source code</h3></td>
 </tr>
 
@@ -116,7 +116,7 @@
 
 <tr>
   <td align="center">
-    No Python required
+    No Code, only file
   </td>
   <td align="center">
     Python required
