@@ -1,6 +1,6 @@
 
 <p align="center">
-  <img src="./assets/NIM_marquee_transp%20.png"
+  <img src="./assets/NIM_marquee_transp.png"
        alt="NIM Studio"
        width="100%" />
 </p>
@@ -126,7 +126,7 @@ For platform-specific installation, Python package installation, source-code ins
 ## Core modules
 
 <p align="center">
-  <img src="./assets/NIM_ModuleSchematic%20(1).jpg"
+  <img src="./assets/NIM_ModuleSchematic.jpg"
        alt="Schematic overview of the NIM Studio modules"
        width="100%" />
 </p>
@@ -450,7 +450,7 @@ Third-party software, standards, names, trademarks and visual materials remain s
 ## Development roadmap
 
 <p align="center">
-  <img src="./assets/NIM_OpenSource_Roadmap%20(1).svg"
+  <img src="./assets/NIM_OpenSource_Roadmap.svg"
        alt="NIM Studio development roadmap"
        width="100%" />
 </p>
