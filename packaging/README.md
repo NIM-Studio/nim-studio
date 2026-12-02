@@ -1182,7 +1182,7 @@ permissions and obligations of the GPL, contact:
 [ip@icm-institute.org](mailto:ip@icm-institute.org)
 
 Alternative licensing arrangements are subject to approval
-by the relevant intellectual property rights holders.
+by the relevant intellectual property rights and copyright holders.
 
 See:
 
