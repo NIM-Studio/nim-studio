@@ -1,5 +1,6 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from nim_studio.core.compat import Path, QCheckBox, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox, QStandardItem, QStandardItemModel, QTableView, QTextEdit, QVBoxLayout, QWidget
+from nim_studio.ui.styles.components import ToolGoals, compact_row, page_heading
 from nim_studio.services.transformer_plan import tree_lines, within
 from nim_studio.standards.bids_modalities import BIDS_TRANSFORMER_DETECTION_MODES
 
@@ -7,20 +8,20 @@ from nim_studio.standards.bids_modalities import BIDS_TRANSFORMER_DETECTION_MODE
 class TransformerViewMixin:
     def build_transformer_tab(self):
         outer = QVBoxLayout()
-        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(12)
 
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_content = QWidget()
         left_layout = QVBoxLayout(left_content)
-        left_layout.setContentsMargins(12, 12, 12, 12)
+        left_layout.setContentsMargins(20, 16, 20, 20)
         left_layout.setSpacing(14)
 
-        setup_box = QGroupBox("BIDS Transformer - setup")
+        setup_box = QGroupBox("Dataset to organize")
         setup_layout = QVBoxLayout()
-        setup_layout.setContentsMargins(18, 18, 18, 18)
-        setup_layout.setSpacing(10)
+        setup_layout.setContentsMargins(14, 12, 14, 12)
+        setup_layout.setSpacing(8)
 
         intro = QLabel(
             "Scan an existing source folder, review the proposed BIDS mapping, validate the destination architecture, "
@@ -108,13 +109,13 @@ class TransformerViewMixin:
             (layout if layout is not None else setup_layout).addLayout(row)
 
         setup_layout.addWidget(intro)
-        setup_layout.addWidget(transformer_bep_info)
+        advanced_info = transformer_bep_info
         add_transformer_setup_row("Source folder", self.transform_source, self.transform_source_button)
         extra_row = QHBoxLayout()
         extra_row.addWidget(self.transform_extra_label, 1)
         extra_row.addWidget(extra_button)
         extra_row.addWidget(clear_sources)
-        setup_layout.addLayout(extra_row)
+
         add_transformer_setup_row("Destination BIDS root", self.transform_output, self.transform_output_button)
         advanced_toggle = QPushButton("Advanced detection and mapping options")
         advanced_toggle.setCheckable(True)
@@ -123,8 +124,9 @@ class TransformerViewMixin:
         advanced_layout.setContentsMargins(0, 0, 0, 0)
         advanced.setVisible(False)
         advanced_toggle.toggled.connect(advanced.setVisible)
-        setup_layout.addWidget(advanced_toggle)
-        setup_layout.addWidget(advanced)
+
+        advanced_layout.addLayout(extra_row)
+        advanced_layout.addWidget(advanced_info)
         add_transformer_setup_row("Detection mode", self.transform_mode, layout=advanced_layout)
         add_transformer_setup_row("Subject ID mode", self.transform_subject_mode, layout=advanced_layout)
 
@@ -182,8 +184,8 @@ class TransformerViewMixin:
         scan_hint.setWordWrap(True)
         scan_hint.setObjectName("HintLabel")
 
-        self.transform_scan_button = QPushButton("1. Assess dataset & propose")
-        self.transform_scan_button.setObjectName("ScanGreenButton")
+        self.transform_scan_button = QPushButton("1. Assess dataset and propose")
+        self.transform_scan_button.setObjectName("PrimaryAction")
         self.transform_scan_button.setMinimumHeight(30)
         self.transform_scan_button.clicked.connect(self.scan_transformer)
 
@@ -206,11 +208,10 @@ class TransformerViewMixin:
         self.transform_execute_button.setEnabled(False)
 
         scan_layout.addWidget(scan_hint)
-        setup_layout.addWidget(self.transform_scan_button)
-        scan_layout.addWidget(self.transform_check_architecture_button)
-        scan_layout.addWidget(self.transform_create_missing_button)
-        scan_layout.addWidget(self.transform_dry_run_button)
-        scan_layout.addWidget(self.transform_execute_button)
+        setup_layout.addLayout(compact_row(self.transform_scan_button, advanced_toggle))
+        setup_layout.addWidget(advanced)
+        scan_layout.addLayout(compact_row(self.transform_check_architecture_button, self.transform_create_missing_button))
+        scan_layout.addLayout(compact_row(self.transform_dry_run_button, self.transform_execute_button))
         scan_layout.addStretch()
         scan_box.setLayout(scan_layout)
 
@@ -246,8 +247,7 @@ class TransformerViewMixin:
         transfer_layout.addWidget(transfer_hint)
         transfer_layout.addWidget(QLabel("Transfer mode"))
         transfer_layout.addWidget(self.transform_transfer_mode)
-        transfer_layout.addWidget(self.transform_export_button)
-        transfer_layout.addWidget(self.transform_import_button)
+        transfer_layout.addLayout(compact_row(self.transform_export_button, self.transform_import_button))
         transfer_layout.addStretch()
         transfer_box.setLayout(transfer_layout)
 
@@ -306,7 +306,10 @@ class TransformerViewMixin:
             "detection_rule"
         ])
         self.transform_table.setModel(self.transform_model)
-        self.transform_table.setMinimumHeight(420)
+        self.transform_table.setMinimumHeight(300)
+        self.transform_table.setAlternatingRowColors(True)
+        self.transform_table.setShowGrid(False)
+        self.transform_table.verticalHeader().setDefaultSectionSize(30)
         self.transform_table.setHorizontalScrollMode(QTableView.ScrollPerPixel)
         self.transform_table.setVerticalScrollMode(QTableView.ScrollPerPixel)
         self.transform_model.itemChanged.connect(self.on_transformer_table_changed)
@@ -323,6 +326,7 @@ class TransformerViewMixin:
         table_layout.addWidget(self.transform_table)
         table_box.setLayout(table_layout)
 
+        left_layout.addWidget(page_heading("BIDS Transformer", "Inspect your dataset and propose an organized BIDS structure. Review before applying any changes."))
         left_layout.addWidget(setup_box)
         split = QHBoxLayout()
         self.transform_source_tree = QTextEdit()
@@ -331,26 +335,42 @@ class TransformerViewMixin:
         self.transform_proposal_tree.setPlainText("The virtual BIDS proposal will appear here.")
         self.transform_quality_label = QLabel("Assess the source to see a virtual proposal. Official validation is only performed on an actual BIDS dataset.")
         self.transform_quality_label.setWordWrap(True)
-        for name, widget in (("Current architecture — observed", self.transform_source_tree),
-                             ("Proposed BIDS architecture — virtual", self.transform_proposal_tree)):
+        self.transform_tool_panels = {}
+        self.transform_validator_results = {}
+        for name, widget, output in (("Current architecture — observed", self.transform_source_tree, False),
+                                      ("Proposed BIDS architecture — virtual", self.transform_proposal_tree, True)):
             group = QGroupBox(name)
             lay = QVBoxLayout(group)
+            lay.setContentsMargins(14, 14, 14, 14)
+            lay.setSpacing(9)
             widget.setReadOnly(True)
-            widget.setMinimumHeight(230)
+            widget.setObjectName("ArchitectureTree")
+            widget.setMinimumHeight(185)
             lay.addWidget(widget)
+            goals = QLabel("Predefined quality goals")
+            goals.setObjectName("SectionTitle")
+            lay.addWidget(goals)
+            coin = ToolGoals(self, "BIDScoin", "Mapping interoperability — planned, not executed",
+                             "BIDScoin-reference.png",
+                             ("File identification", "Participant identity", "Format conversion"))
+            validator = ToolGoals(self, "BIDS Validator", "Reference validation — actual datasets only",
+                                  "BIDS-validator-reference.png",
+                                  ("Directory organization", "Naming and entities", "Required metadata", "Actual validation"))
+            lay.addWidget(coin)
+            lay.addWidget(validator)
+            self.transform_tool_panels[output] = (coin, validator)
+            btn = QPushButton("Assess actual output" if output else "Assess actual source")
+            btn.clicked.connect(lambda checked=False, o=output: self.open_transformer_assessment(o))
+            lay.addLayout(compact_row(btn))
             split.addWidget(group, 1)
         left_layout.addLayout(split)
+        self.transform_quality_label.setObjectName("HintLabel")
         left_layout.addWidget(self.transform_quality_label)
-        quality_buttons = QHBoxLayout()
-        for title, output in (("Assess actual source", False), ("Assess actual output", True)):
-            btn = QPushButton(title)
-            btn.clicked.connect(lambda checked=False, o=output: self.open_transformer_assessment(o))
-            quality_buttons.addWidget(btn)
-        left_layout.addLayout(quality_buttons)
-        left_layout.addWidget(summary_box)
-        left_layout.addLayout(step_row)
         left_layout.addWidget(filter_box)
         left_layout.addWidget(table_box)
+        left_layout.addWidget(summary_box)
+        left_layout.addWidget(page_heading("Apply reviewed proposal", "Validate the destination, create missing folders if needed, and dry-run before executing."))
+        left_layout.addLayout(step_row)
         left_scroll.setWidget(left_content)
 
         preview_box = QGroupBox("Destination architecture preview")
@@ -387,6 +407,7 @@ class TransformerViewMixin:
         self.transform_filter_active = False
         for field in (self.transform_source, self.transform_output):
             field.textChanged.connect(self.invalidate_transformer_plan)
+            field.textChanged.connect(self.invalidate_transformer_visuals)
         self.transform_transfer_mode.currentIndexChanged.connect(self.invalidate_transformer_plan)
         self.transform_collision_policy.currentIndexChanged.connect(self.invalidate_transformer_plan)
 
@@ -395,6 +416,21 @@ class TransformerViewMixin:
         self.transform_review_checkbox.setChecked(False)
         self.transform_dry_run_label.setText("Dry-run status: settings changed; reassess and review")
         self.update_transform_execute_state()
+
+    def invalidate_transformer_visuals(self, *_):
+        """Mark the display stale without rewalking the existing mapping on each keystroke."""
+        if not hasattr(self, "transform_tool_panels"):
+            return
+        if self.transform_model.rowCount():
+            self.transform_source_tree.setPlainText("Dataset selection changed — reassess to refresh.")
+            self.transform_proposal_tree.setPlainText("Dataset selection changed — reassess to refresh.")
+            self.transform_quality_label.setText("Previous mapping is stale. Assess the selected dataset again.")
+        for side, (coin, validator) in self.transform_tool_panels.items():
+            field = self.transform_output if side else self.transform_source
+            path = Path(field.text()).expanduser().resolve() if field.text().strip() else None
+            actual = self.transform_validator_results.get(path, "Not run — select an actual BIDS root")
+            coin.update_values(["Not assessed"] * 3)
+            validator.update_values(["Not assessed"] * 3 + [actual])
 
     def confirm_transformer_rows(self, exclude=False):
         rows = {index.row() for index in self.transform_table.selectedIndexes()}
@@ -582,12 +618,33 @@ class TransformerViewMixin:
         self.tabs.setCurrentWidget(self.data_management_tab)
         self.start_dm_assessment()
 
+    def show_transformer_validator_snapshot(self, snapshot):
+        """Display only the latest measured status for either currently selected root."""
+        path = Path(snapshot["root"]).expanduser().resolve()
+        selected = {Path(field.text()).expanduser().resolve() for field in
+                    (self.transform_source, self.transform_output) if field.text().strip()}
+        if path not in selected:
+            return
+        self.transform_validator_results = {
+            root: value for root, value in self.transform_validator_results.items() if root in selected
+        }
+        validator = snapshot["validator"]
+        status = validator["status"].replace("_", " ")
+        counts = validator.get("counts", {})
+        if validator["complete"]:
+            status += f" · {counts.get('error', 0)} errors / {counts.get('warning', 0)} warnings"
+        else:
+            status += " · " + validator["detail"]
+        self.transform_validator_results[path] = "Last actual: " + status + " | " + snapshot["timestamp"]
+        self.refresh_transformer_trees()
+
     def refresh_transformer_trees(self):
         if not hasattr(self, "transform_source_tree"):
             return
         roots = self.transformer_roots()
         output = self.transform_output.text().strip()
         sources, targets, reviews, deferred = [], [], 0, 0
+        included, unknown, mapped = 0, 0, 0
         for r in range(self.transform_model.rowCount()):
             source = Path(self.transform_model.item(r, 4).text())
             for idx, root in enumerate(roots, 1):
@@ -598,13 +655,39 @@ class TransformerViewMixin:
             status = self.transform_model.item(r, 2).text().lower()
             if "conversion deferred" in self.transform_model.item(r, 15).text().lower():
                 deferred += 1
+            if include:
+                included += 1
+                subject = self.transform_model.item(r, 6).text().strip()
+                unknown += subject.lower() in ("", "unknown")
+                mapped += subject.lower() not in ("", "unknown")
             if include and output:
                 target = Path(self.transform_model.item(r, 13).text())
-                if within(target, Path(output)):
+                if "conversion deferred" not in self.transform_model.item(r, 15).text().lower() and within(target, Path(output)):
                     targets.append(target.resolve().relative_to(Path(output).resolve()).as_posix())
                 reviews += status != "ok"
         self.transform_source_tree.setPlainText(tree_lines(sources) or "No observed files")
         self.transform_proposal_tree.setPlainText(tree_lines(targets) or "No eligible proposed files")
+        if not hasattr(self, "transform_tool_panels"):
+            return
+        for side, (coin, validator) in self.transform_tool_panels.items():
+            field = self.transform_output if side else self.transform_source
+            path = Path(field.text()).expanduser().resolve() if field.text().strip() else None
+            actual = self.transform_validator_results.get(path, "Not run — select an actual BIDS root")
+            if not self.transform_model.rowCount():
+                coin.update_values(["Not assessed", "Not assessed", "Not assessed"])
+                validator.update_values(["Not assessed", "Not assessed", "Not assessed", actual])
+                continue
+            coin.update_values([
+                f"{len(targets)} proposed file paths" if side else f"{len(sources)} inventoried file paths",
+                f"{mapped} mapped / {unknown} unknown included files",
+                f"{deferred} files deferred; no conversion" if deferred else "No conversion performed",
+            ])
+            validator.update_values([
+                "Virtual BIDS hierarchy" if side else "Observed paths; not validated",
+                f"{reviews} included mappings require review" if side else "Source conventions not verified",
+                "Required fields and companion links not verified",
+                actual,
+            ])
         self.transform_quality_label.setText(
             f"Observed mappings: {len(sources)} | Proposed files: {len(targets)} | "
             f"Included requiring review: {reviews} | Raw conversion deferred: {deferred} | "

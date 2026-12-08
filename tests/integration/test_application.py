@@ -152,3 +152,38 @@ def test_transformer_scan_and_dry_run_do_not_write(studio, tmp_path, monkeypatch
     assert studio.transform_dry_run_done
     assert not destination.exists()
     assert image.exists()
+
+
+def test_shared_theme_preserves_brand_and_modules(studio):
+    from nim_studio.core.compat import QLabel
+    from nim_studio.core.constants import APP_SUBTITLE, COPYRIGHT_TEXT
+    original = studio.theme_mode
+    try:
+        assert studio.findChild(QLabel, "TitleLabel").text() == APP_SUBTITLE
+        assert studio.findChild(QLabel, "SubtitleLabel").text() == APP_NAME
+        assert studio.findChild(QLabel, "VersionLabel").text() == APP_VERSION
+        assert studio.findChild(QLabel, "CopyrightLabel").text() == COPYRIGHT_TEXT
+        selected = studio.tabs.currentWidget()
+        for mode, color in [("dark", "#101117"), ("light", "#f5f6fa")]:
+            studio.set_theme(mode)
+            assert color in studio.styleSheet()
+            assert studio.tabs.currentWidget() is selected
+            assert not studio.logo_label.pixmap().isNull()
+        studio.theme_toggle.click()
+        assert studio.theme_mode == "dark"
+    finally:
+        studio.set_theme(original)
+
+
+def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_path):
+    studio.transform_source.setText(str(tmp_path))
+    coin, validator = studio.transform_tool_panels[False]
+    assert "Not assessed" in coin.labels[0].text()
+    assert "Not run" in validator.labels[-1].text()
+    studio.show_transformer_validator_snapshot({
+        "root": str(tmp_path), "timestamp": "test-date",
+        "validator": {"status": "errors_detected", "complete": True,
+                      "counts": {"error": 2, "warning": 1}, "detail": "Test"}
+    })
+    assert "2 errors / 1 warnings" in validator.labels[-1].text()
+    assert "Not run" in studio.transform_tool_panels[True][1].labels[-1].text()

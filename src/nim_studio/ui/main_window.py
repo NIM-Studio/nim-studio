@@ -137,6 +137,7 @@ class NIMStudio(
         top_bar.addWidget(self.logo_label)
         top_bar.addLayout(title_box)
         top_bar.addStretch()
+        top_bar.addWidget(self.create_theme_toggle())
 
         self.tabs = QTabWidget()
 
@@ -144,7 +145,7 @@ class NIMStudio(
         navigation_layout = QHBoxLayout()
         self.module_sidebar = QListWidget()
         self.module_sidebar.setObjectName("ModuleSidebar")
-        self.module_sidebar.setFixedWidth(175)
+        self.module_sidebar.setFixedWidth(200)
         self.tabs.tabBar().hide()
         navigation_layout.addWidget(self.module_sidebar)
         navigation_layout.addWidget(self.tabs, 1)

@@ -1,6 +1,10 @@
 """Stand-alone local data management, live assessment and visual reports."""
 from collections import Counter
+from html import escape
 from pathlib import Path
+
+from nim_studio.ui.styles.theme import THEMES
+from nim_studio.ui.styles.components import page_heading, compact_row
 
 from nim_studio.core.compat import (
     QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -15,14 +19,10 @@ from nim_studio.services.assessment_report import export_report, format_ratio, r
 class DataManagementViewMixin:
     def build_data_management_tab(self):
         outer = QVBoxLayout(self.data_management_tab)
-        intro = QLabel("Data Management & Governance")
-        intro.setObjectName("TitleLabel")
-        intro.setWordWrap(True)
-        outer.addWidget(intro)
-        hint = QLabel("Assess the current dataset, resolve findings and export a dated report.")
-        hint.setWordWrap(True)
-        hint.setObjectName("HintLabel")
-        outer.addWidget(hint)
+        outer.setContentsMargins(20, 16, 20, 20)
+        outer.setSpacing(12)
+        outer.addWidget(page_heading("Data Management & Governance",
+                                     "Assess, improve and document the quality of a research dataset."))
         box = QGroupBox("Dataset and assessment scope")
         grid = QGridLayout(box)
         self.dm_root_path = QLineEdit()
@@ -41,7 +41,7 @@ class DataManagementViewMixin:
         self.dm_validate.setChecked(True)
         self.dm_auto_refresh = QCheckBox("Auto-refresh every 60 seconds while this module is open")
         self.dm_scan_button = QPushButton("Refresh assessment")
-        self.dm_scan_button.setObjectName("CreateButton")
+        self.dm_scan_button.setObjectName("PrimaryAction")
         self.dm_scan_button.clicked.connect(self.start_dm_assessment)
         self.dm_summary_label = QLabel("No assessment yet. No data is modified.")
         self.dm_summary_label.setWordWrap(True)
@@ -53,7 +53,7 @@ class DataManagementViewMixin:
             grid.addWidget(button, r, 2)
         grid.addWidget(self.dm_validate, 3, 0, 1, 2)
         grid.addWidget(self.dm_auto_refresh, 4, 0, 1, 2)
-        grid.addWidget(self.dm_scan_button, 3, 2, 2, 1)
+        grid.addWidget(self.dm_scan_button, 3, 2)
         grid.addWidget(self.dm_summary_label, 5, 0, 1, 3)
         outer.addWidget(box)
 
@@ -63,7 +63,6 @@ class DataManagementViewMixin:
             card = QLabel(name + "\nNot assessed")
             card.setWordWrap(True)
             card.setObjectName("ScoreCard")
-            card.setStyleSheet("QLabel { background: #131d28; border: 1px solid #344558; border-radius: 8px; padding: 10px; font-weight: bold; }")
             card.setMinimumHeight(65)
             cards.addWidget(card, 1)
             self.dm_cards[name] = card
@@ -111,6 +110,7 @@ class DataManagementViewMixin:
         report_layout.addLayout(buttons)
         self.dm_report_text = QTextEdit()
         self.dm_report_text.setReadOnly(True)
+        self.dm_report_text.setStyleSheet("QTextEdit { background: white; color: #202b3a; }")
         report_layout.addWidget(self.dm_report_text)
         self.dm_tabs.addTab(report_page, "Report preview")
         method = QTextEdit()
@@ -134,7 +134,7 @@ class DataManagementViewMixin:
         self.dm_observed_button = QPushButton("Export observed manifest draft")
         self.dm_observed_button.setEnabled(False)
         self.dm_observed_button.clicked.connect(self.dm_export_observed)
-        outer.addWidget(self.dm_observed_button)
+        outer.addLayout(compact_row(self.dm_observed_button))
         self.dm_snapshot = None
         self.dm_baseline = None
         self.dm_comparison = None
@@ -210,6 +210,7 @@ class DataManagementViewMixin:
         self.dm_summary_label.setText("Completed " + snapshot["timestamp"] +
                                       f" · {snapshot['inventory']['files']} files · Refresh after dataset edits.")
         self.dm_render()
+        self.show_transformer_validator_snapshot(snapshot)
         self.dm_set_export_enabled(True)
 
     def dm_assessment_failed(self, message):
@@ -240,20 +241,34 @@ class DataManagementViewMixin:
         i = snapshot["inventory"]
         compare = self.dm_comparison
         counts = Counter(f["severity"] for f in snapshot["findings"])
-        lines = [f"Root: {snapshot['root']}", f"Files: {i['files']} | Participants: {i['participants']} | Imaging sessions: {i['sessions']}",
-                 "Datatypes: " + (", ".join(i["datatypes"]) or "none recognized"),
-                 f"Observed datatype tuples: {i['observed_tuples']}", f"Total bytes: {i['bytes']}",
-                 "Inventory incomplete" if i["incomplete"] else "Inventory scan completed",
-                 "", "Reference validator: " + v["detail"], "",
-                 f"Open findings: {sum(counts.values())} (errors {counts['error']}, warnings {counts['warning']}, review {counts['review']})",
-                 f"Resolved since baseline: {len(compare['resolved']) if compare['comparable'] else 'N/A'}",
-                 f"New: {len(compare['new'])} | Persistent: {len(compare['persistent'])} | Unverified: {len(compare['unverified'])}",
-                 "Verified resolution rate: " + (format_ratio(compare["verified_resolved_rate"]) if compare["comparable"] else "Not assessed"),
-                 "", "FAIR indicator evidence:"]
-        for principle, item in snapshot["fair"].items():
-            lines.append(f"{principle}: {format_ratio(item['satisfaction'])}; assessment coverage {format_ratio(item['assessment_coverage'])}")
-            lines.extend("  " + c["name"] + " — " + c["status"].replace("_", " ") for c in item["criteria"])
-        self.dm_overview.setPlainText("\n".join(lines))
+        t = THEMES[self.theme_mode]
+        def h(value):
+            return escape(str(value))
+        def table(rows):
+            return ("<table width='100%' cellspacing='3' cellpadding='9'>" +
+                    "".join("<tr>" + "".join(f"<td bgcolor='{t['soft']}'>{h(value)}</td>" for value in row)
+                            + "</tr>" for row in rows) + "</table>")
+        def document(content):
+            return f"<html><body style='color:{t['text']};font-size:13px'>{content}</body></html>"
+        self.dm_overview.setHtml(document(
+            f"<h2>Dataset overview</h2><p>{h(snapshot['root'])}</p>" +
+            table([("Files", i["files"], "Participants", i["participants"]),
+                   ("Imaging sessions", i["sessions"], "Observed datatype tuples", i["observed_tuples"]),
+                   ("Total bytes", i["bytes"], "Inventory", "Incomplete" if i["incomplete"] else "Scan completed")]) +
+            f"<p>Datatypes: {h(', '.join(i['datatypes']) or 'none recognized')}</p>" +
+            f"<h2>Reference validator</h2><p>{h(v['detail'])}</p>" +
+            "<h2>Findings and verified change</h2>" +
+            table([("Errors", counts["error"], "Warnings", counts["warning"]),
+                   ("Review", counts["review"], "Resolved", len(compare["resolved"]) if compare["comparable"] else "N/A"),
+                   ("New", len(compare["new"]), "Persistent", len(compare["persistent"])),
+                   ("Unverified", len(compare["unverified"]), "Verified resolution rate",
+                    format_ratio(compare["verified_resolved_rate"]) if compare["comparable"] else "Not assessed")]) +
+            "<h2>FAIR evidence indicators</h2>" +
+            "".join(f"<h3>{h(principle)} — {h(format_ratio(item['satisfaction']))}</h3>"
+                    f"<p>Assessment coverage: {h(format_ratio(item['assessment_coverage']))}</p>" +
+                    table([(c["name"], c["status"].replace("_", " ")) for c in item["criteria"]])
+                    for principle, item in snapshot["fair"].items())
+        ))
         stages = i["stage_counts"]
         self.dm_flow.setPlainText("Observed directory stages (not verified processing provenance)\n\n" +
             "\n    ↓\n".join(f"{stage}: {stages[stage]} files" for stage in
@@ -261,9 +276,16 @@ class DataManagementViewMixin:
                 if stage in stages))
         findings = [f for f in snapshot["findings"] if (self.dm_framework.currentText() == "All frameworks" or f["framework"] == self.dm_framework.currentText())
                     and (self.dm_severity.currentText() == "All severities" or f["severity"] == self.dm_severity.currentText())]
-        self.dm_findings.setPlainText("\n\n".join(
-            f"[{f['severity'].upper()}] {f['framework']} · {f['rule']}\n{f['location'] or 'Dataset-level'}\n{f['message']}\nAction: {f['action']}"
-            for f in findings) or "No findings in this filter.")
+        self.dm_findings.setHtml(document(
+            f"<h2>{len(findings)} findings in selected filter</h2>" +
+            ("".join(
+                f"<table width='100%' cellpadding='10' cellspacing='0'><tr><td bgcolor='{t['soft']}'>"
+                f"<b style='color:{t['bad'] if f['severity'] == 'error' else t['warn']}'>{h(f['severity'].upper())}</b>"
+                f" · <b>{h(f['framework'])} / {h(f['rule'])}</b><br>"
+                f"<span style='color:{t['muted']}'>{h(f['location'] or 'Dataset-level')}</span><br>"
+                f"{h(f['message'])}<br><b>Recommended action:</b> {h(f['action'])}</td></tr></table><p></p>"
+                for f in findings) or "<p>No findings in this filter.</p>")
+        ))
         self.dm_report_text.setHtml(report_html(report_data(snapshot, compare, self.dm_detail.isChecked())))
 
     def dm_export(self, kind):
