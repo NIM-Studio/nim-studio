@@ -12,6 +12,27 @@ class ThemeMixin:
                 font-size: 13px;
             }
 
+            QListWidget#ModuleSidebar {
+                background: #101722;
+                border: 1px solid #263241;
+                border-radius: 8px;
+                padding: 7px;
+                outline: none;
+            }
+            QListWidget#ModuleSidebar::item {
+                padding: 11px 6px;
+                border-radius: 5px;
+                color: #B8C7D9;
+            }
+            QListWidget#ModuleSidebar::item:selected {
+                background: #0B6FB8;
+                color: white;
+                font-weight: bold;
+            }
+            QListWidget#ModuleSidebar::item:hover {
+                background: #164C78;
+            }
+
             QTabWidget::pane {
                 border: 1px solid #263241;
                 background: #0B0F14;

@@ -115,6 +115,10 @@ class TransformerReportingMixin:
             )
             return
 
+        if any(len(row) != len(expected) for row in rows[1:]):
+            QMessageBox.warning(self, "Malformed mapping", "Every mapping row must contain exactly the expected columns.")
+            return
+
         self.transform_model.blockSignals(True)
         self.transform_model.removeRows(0, self.transform_model.rowCount())
 
@@ -122,7 +126,7 @@ class TransformerReportingMixin:
             items = []
             for idx, value in enumerate(row_values):
                 item = QStandardItem(value)
-                if idx in {0, 5, 6, 7, 8, 9, 10, 12, 13}:
+                if idx in {0, 2, 5, 6, 7, 8, 9, 10, 12, 13}:
                     item.setEditable(True)
                 else:
                     item.setEditable(False)

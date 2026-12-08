@@ -1,5 +1,9 @@
 """Main application window and original initialization sequence."""
 from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTimer, QVBoxLayout, QWidget
+try:
+    from PySide6.QtWidgets import QListWidget
+except ImportError:
+    from PySide2.QtWidgets import QListWidget
 from nim_studio.core.constants import APP_NAME, APP_SUBTITLE, APP_VERSION, COPYRIGHT_TEXT
 from nim_studio.modules.project_setup.operations import ProjectOperationsMixin
 from nim_studio.modules.dataset_setup.operations import DatasetOperationsMixin
@@ -137,7 +141,14 @@ class NIMStudio(
         self.tabs = QTabWidget()
 
         root_layout.addLayout(top_bar)
-        root_layout.addWidget(self.tabs)
+        navigation_layout = QHBoxLayout()
+        self.module_sidebar = QListWidget()
+        self.module_sidebar.setObjectName("ModuleSidebar")
+        self.module_sidebar.setFixedWidth(175)
+        self.tabs.tabBar().hide()
+        navigation_layout.addWidget(self.module_sidebar)
+        navigation_layout.addWidget(self.tabs, 1)
+        root_layout.addLayout(navigation_layout, 1)
 
         self.start_tab = QWidget()
         self.project_tab = QWidget()
@@ -191,9 +202,12 @@ class NIMStudio(
     #        "Catalogue Builder"
     #    )
 
-        self.tabs.currentChanged.connect(
-            self.update_top_action_button
-        )
+        for index in range(self.tabs.count()):
+            self.module_sidebar.addItem(self.tabs.tabText(index))
+        self.module_sidebar.currentRowChanged.connect(self.tabs.setCurrentIndex)
+        self.tabs.currentChanged.connect(self.module_sidebar.setCurrentRow)
+        self.module_sidebar.setCurrentRow(0)
+        self.tabs.currentChanged.connect(self.update_top_action_button)
 
         self.build_start_tab()
         self.build_project_tab()
@@ -210,3 +224,15 @@ class NIMStudio(
         self.connect_auto_preview()
         QTimer.singleShot(0, self.update_tab_visibility)
         self.schedule_preview()
+
+    def closeEvent(self, event):
+        # Never destroy a Qt worker while its local scan is still running.
+        worker = getattr(self, "dm_worker", None)
+        if worker is not None and worker.isRunning():
+            self.dm_summary_label.setText("An assessment is running. Wait for it to finish before closing.")
+            event.ignore()
+            return
+        timer = getattr(self, "dm_refresh_timer", None)
+        if timer is not None:
+            timer.stop()
+        super().closeEvent(event)
