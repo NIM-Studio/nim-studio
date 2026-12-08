@@ -99,3 +99,91 @@ def test_application_logo(studio):
 
     assert pixmap is not None
     assert not pixmap.isNull()
+
+
+def test_sidebar_tracks_enabled_modules(studio):
+    studio.enable_bids_transformer.setChecked(True)
+    studio.update_tab_visibility()
+    assert not studio.module_sidebar.item(3).isHidden()
+    studio.module_sidebar.setCurrentRow(3)
+    assert studio.tabs.currentWidget() is studio.transformer_tab
+    studio.enable_bids_transformer.setChecked(False)
+    studio.update_tab_visibility()
+    assert studio.module_sidebar.item(3).isHidden()
+
+
+def test_live_assessment_and_report(studio, qtbot, tmp_path):
+    root = tmp_path / "dataset"
+    root.mkdir()
+    (root / "dataset_description.json").write_text('{"Name":"Synthetic"}')
+    studio.enable_data_management.setChecked(True)
+    studio.tabs.setCurrentWidget(studio.data_management_tab)
+    studio.dm_root_path.setText(str(root))
+    studio.dm_validate.setChecked(False)
+    studio.start_dm_assessment()
+    qtbot.waitUntil(lambda: studio.dm_snapshot is not None and studio.dm_worker is None, timeout=10000)
+    assert studio.dm_snapshot["inventory"]["files"] == 1
+    assert "Dataset assessment" in studio.dm_report_text.toPlainText()
+    assert studio.dm_export_buttons[0].isEnabled()
+    studio.dm_root_path.setText(str(tmp_path))
+    assert not studio.dm_export_buttons[0].isEnabled()
+
+
+def test_transformer_scan_and_dry_run_do_not_write(studio, tmp_path, monkeypatch):
+    import nibabel as nib
+    import numpy as np
+    from nim_studio.core.compat import QMessageBox
+    source = tmp_path / "source"
+    destination = tmp_path / "destination"
+    folder = source / "sub-001" / "anat"
+    folder.mkdir(parents=True)
+    image = folder / "sub-001_T1w.nii.gz"
+    nib.save(nib.Nifti1Image(np.zeros((3, 3, 3)), np.eye(4)), image)
+    (folder / "sub-001_T1w.json").write_text("{}")
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    studio.transform_source.setText(str(source))
+    studio.transform_output.setText(str(destination))
+    studio.scan_transformer()
+    assert studio.transform_model.rowCount() == 2
+    assert "sub-001" in studio.transform_source_tree.toPlainText()
+    assert "sub-001" in studio.transform_proposal_tree.toPlainText()
+    studio.run_transformer_dry_run()
+    assert studio.transform_dry_run_done
+    assert not destination.exists()
+    assert image.exists()
+
+
+def test_shared_theme_preserves_brand_and_modules(studio):
+    from nim_studio.core.compat import QLabel
+    from nim_studio.core.constants import APP_SUBTITLE, COPYRIGHT_TEXT
+    original = studio.theme_mode
+    try:
+        assert studio.findChild(QLabel, "TitleLabel").text() == APP_SUBTITLE
+        assert studio.findChild(QLabel, "SubtitleLabel").text() == APP_NAME
+        assert studio.findChild(QLabel, "VersionLabel").text() == APP_VERSION
+        assert studio.findChild(QLabel, "CopyrightLabel").text() == COPYRIGHT_TEXT
+        selected = studio.tabs.currentWidget()
+        for mode, color in [("dark", "#101117"), ("light", "#f5f6fa")]:
+            studio.set_theme(mode)
+            assert color in studio.styleSheet()
+            assert studio.tabs.currentWidget() is selected
+            assert not studio.logo_label.pixmap().isNull()
+        studio.theme_toggle.click()
+        assert studio.theme_mode == "dark"
+    finally:
+        studio.set_theme(original)
+
+
+def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_path):
+    studio.transform_source.setText(str(tmp_path))
+    coin, validator = studio.transform_tool_panels[False]
+    assert "Not assessed" in coin.labels[0].text()
+    assert "Not run" in validator.labels[-1].text()
+    studio.show_transformer_validator_snapshot({
+        "root": str(tmp_path), "timestamp": "test-date",
+        "validator": {"status": "errors_detected", "complete": True,
+                      "counts": {"error": 2, "warning": 1}, "detail": "Test"}
+    })
+    assert "2 errors / 1 warnings" in validator.labels[-1].text()
+    assert "Not run" in studio.transform_tool_panels[True][1].labels[-1].text()
