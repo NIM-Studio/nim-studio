@@ -6,16 +6,12 @@ class NavigationMixin:
         for i in range(self.tabs.count()):
             if self.tabs.tabText(i) == label:
                 self.tabs.setTabVisible(i, False)
-                if hasattr(self, "module_sidebar"):
-                    self.module_sidebar.item(i).setHidden(True)
                 return
 
     def set_tab_visible_by_text(self, label, visible):
         for i in range(self.tabs.count()):
             if self.tabs.tabText(i) == label:
                 self.tabs.setTabVisible(i, visible)
-                if hasattr(self, "module_sidebar"):
-                    self.module_sidebar.item(i).setHidden(not visible)
                 return
 
     def update_tab_visibility(self):

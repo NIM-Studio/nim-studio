@@ -38,9 +38,6 @@ class DataManagementScannerMixin:
         }
 
     def scan_data_management_root(self):
-        return self.start_dm_assessment()
-
-    def scan_legacy_data_management_root(self):
         root_text = self.dm_root_path.text().strip()
         if not root_text:
             try:

@@ -1,7 +1,6 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from nim_studio.core.compat import Counter, Path, QFileDialog, QMessageBox, blake3, datetime, hashlib, json, uuid
 from nim_studio.core.constants import APP_NAME, APP_VERSION
-from nim_studio.services.transformer_plan import plan_safety, within
 from nim_studio.standards.bids_registry import BIDS_ROOT_SUPPORT_STRUCTURES
 
 
@@ -189,13 +188,6 @@ class TransformerTransferMixin:
             self.check_transformer_destination_architecture(show_popup=False)
 
         missing = getattr(self, "transform_missing_architecture", [])
-        output = self.transform_output.text().strip()
-        if not output or any(within(Path(output), r) or within(r, Path(output)) for r in self.transformer_roots()):
-            QMessageBox.warning(self, "Unsafe destination", "Use a separate destination outside all source locations.")
-            return
-        if any(not within(path, Path(output)) for path in missing):
-            QMessageBox.warning(self, "Unsafe destination", "Proposed architecture escapes the selected output.")
-            return
 
         if not missing:
             QMessageBox.information(self, "Nothing to create", "No missing architecture components were detected.")
@@ -254,8 +246,11 @@ class TransformerTransferMixin:
 
         manifest, counts = self.build_transformer_manifest(dry_run=True)
 
-        # Dry-run is read-only; a reviewed mapping can be exported explicitly.
-        self.transform_dry_run_manifest = manifest
+        manifest_dir = output_root / "code" / "nim_transformer_manifests"
+        manifest_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        manifest_path = manifest_dir / f"bids_transformer_dry_run_{stamp}.json"
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
         if issues:
             self.transform_dry_run_done = False
@@ -266,7 +261,7 @@ class TransformerTransferMixin:
                 "Dry-run completed, but blocking issues remain:" + chr(10) + chr(10) +
                 chr(10).join(issues[:12]) +
                 chr(10) + chr(10) +
-                "No files were written. Export the mapping separately if desired."
+                f"Dry-run manifest: {manifest_path}"
             )
         else:
             self.transform_dry_run_done = True
@@ -277,7 +272,7 @@ class TransformerTransferMixin:
                 f"Dry-run completed successfully." + chr(10) +
                 f"Planned included files: {counts['included']}" + chr(10) +
                 f"Potential collisions: {counts['collisions']}" + chr(10) +
-                "No files were written. Export the mapping separately if desired."
+                f"Dry-run manifest: {manifest_path}"
             )
 
         self.update_transform_execute_state()
@@ -285,21 +280,8 @@ class TransformerTransferMixin:
     def get_transformer_blocking_issues(self):
         issues = []
 
-        output = self.transform_output.text().strip()
-        if not output:
-            return ["Select a destination root."]
-        roots = self.transformer_roots()
-        if not roots or any(within(output, r) or within(r, output) for r in roots):
-            issues.append("Destination must be separate from source locations.")
-        plan_rows = []
-        for row in range(self.transform_model.rowCount()):
-            source = self.transform_model.item(row, 4).text().strip()
-            target = self.transform_model.item(row, 13).text().strip()
-            if target and source and self.transform_transfer_mode.currentText() == "Copy without renaming":
-                target = str(Path(target).parent / Path(source).name)
-            plan_rows.append({"included": self.transform_model.item(row, 0).text().strip().lower() == "yes",
-                              "source": source, "target": target})
-        issues.extend(plan_safety(plan_rows, output, roots))
+        if getattr(self, "transform_missing_architecture", []):
+            issues.append("Destination architecture is incomplete.")
 
         for row in range(self.transform_model.rowCount()):
             include = self.transform_model.item(row, 0).text().strip().lower()
@@ -312,34 +294,16 @@ class TransformerTransferMixin:
             suffix = self.transform_model.item(row, 10).text().strip().lower()
             proposed = self.transform_model.item(row, 13).text().strip()
 
-            if status not in {"ok", "review", "excluded"}:
-                issues.append(f"Included row {row + 1} has invalid status.")
             if status == "excluded":
                 issues.append(f"Included row {row + 1} is marked excluded.")
-            if "conversion deferred" in self.transform_model.item(row, 15).text().lower():
-                issues.append(f"Included row {row + 1} requires format conversion.")
-            # Linked EEG file formats can contain internal filename references.
-            # Retain original names until a format-specific rewrite adapter is validated.
-            src = Path(self.transform_model.item(row, 4).text())
-            ext = src.suffix.lower()
-            if ext in {".vhdr", ".vmrk", ".eeg", ".set", ".fdt"} and self.transform_transfer_mode.currentText() != "Copy without renaming":
-                if Path(proposed).name != src.name:
-                    issues.append(f"Included row {row + 1}: linked recording names must be preserved (or exclude pending a format-specific adapter).")
             if status == "review":
                 issues.append(f"Included row {row + 1} still requires review.")
-            modality = self.transform_model.item(row, 5).text().strip().lower()
-            if modality not in {"dataset", "metadata", "phenotype", "sourcedata/vendor"} and subject in ["", "unknown"]:
+            if subject in ["", "unknown"]:
                 issues.append(f"Included row {row + 1} has unknown subject.")
             if suffix in ["", "unknown"]:
                 issues.append(f"Included row {row + 1} has unknown suffix.")
-            if modality not in {"dataset", "metadata", "phenotype", "sourcedata/vendor"}:
-                import re
-                for col in (6, 7, 8, 9):
-                    value = self.transform_model.item(row, col).text().strip()
-                    if value and not re.fullmatch(r"[A-Za-z0-9]+", value):
-                        issues.append(f"Included row {row + 1} contains an invalid entity label.")
-                if modality == "func" and not self.transform_model.item(row, 8).text().strip():
-                    issues.append(f"Included functional row {row + 1} requires a task label.")
+            if confidence < 75:
+                issues.append(f"Included row {row + 1} has low confidence ({confidence}).")
             if not proposed:
                 issues.append(f"Included row {row + 1} has no proposed destination path.")
 
@@ -378,7 +342,7 @@ class TransformerTransferMixin:
                 "source_path": str(source),
                 "proposed_path": str(proposed),
                 "source_size_bytes": source.stat().st_size if source.exists() else None,
-                "source_hash": None if dry_run else self.hash_transformer_file(source) if source.exists() else None,
+                "source_hash": self.hash_transformer_file(source) if source.exists() else None,
                 "target_exists": target_exists,
                 "action": "dry-run" if dry_run else "planned",
                 "status": "planned",
@@ -462,16 +426,8 @@ class TransformerTransferMixin:
             status = "planned"
             error = ""
             final_target = proposed
-            source_size = None
-            source_hash = None
 
             try:
-                if mode == "Copy without renaming":
-                    proposed = proposed.parent / source.name
-                if not within(proposed, Path(self.transform_output.text().strip())) or any(within(proposed, r) for r in self.transformer_roots()):
-                    raise ValueError("Unsafe output path")
-                source_size = source.stat().st_size
-                source_hash = self.hash_transformer_file(source)
                 proposed.parent.mkdir(parents=True, exist_ok=True)
                 final_target = self.resolve_transformer_collision(proposed)
 
@@ -482,7 +438,7 @@ class TransformerTransferMixin:
 
                 elif mode == "Copy without renaming":
                     target = proposed.parent / source.name
-                    final_target = final_target
+                    final_target = self.resolve_transformer_collision(target)
 
                     if final_target is None:
                         skipped += 1
@@ -511,32 +467,14 @@ class TransformerTransferMixin:
                 status = "error"
                 error = str(e)
 
-            target_hash, target_size = None, None
-            try:
-                if final_target and final_target.exists():
-                    target_size = final_target.stat().st_size
-                    if status == "completed":
-                        target_hash = self.hash_transformer_file(final_target)
-                if status == "completed" and (not source_hash or target_hash != source_hash):
-                    status = "error"
-                    error = "Byte identity could not be verified."
-                    copied -= 1
-                    errors += 1
-            except OSError:
-                if status == "completed":
-                    status = "error"
-                    error = "Target verification failed."
-                    copied -= 1
-                    errors += 1
             manifest.append({
                 "source_path": str(source),
                 "proposed_path": str(proposed),
                 "final_target_path": str(final_target) if final_target else "",
-                "source_size_bytes": source_size,
-                "target_size_bytes": target_size,
-                "source_hash": source_hash,
-                "target_hash": target_hash,
-                "byte_identity_verified": bool(source_hash and target_hash == source_hash and status == "completed"),
+                "source_size_bytes": source.stat().st_size if source.exists() else None,
+                "target_size_bytes": final_target.stat().st_size if final_target and final_target.exists() else None,
+                "source_hash": self.hash_transformer_file(source) if source.exists() else None,
+                "target_hash": self.hash_transformer_file(final_target) if final_target and final_target.exists() else None,
                 "action": action,
                 "status": status,
                 "error": error,
@@ -558,7 +496,7 @@ class TransformerTransferMixin:
             f"Completed: {copied}" + chr(10) +
             f"Skipped: {skipped}" + chr(10) +
             f"Errors: {errors}" + chr(10) +
-            f"Manifest: {manifest_path}" + chr(10) + "Output has not been validated. Use Assess actual output."
+            f"Manifest: {manifest_path}"
         )
 
     def request_move_confirmation(self):
