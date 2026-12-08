@@ -99,7 +99,8 @@ def test_synthetic_nifti_header(tmp_path):
     data = np.zeros((4, 5, 6, 10), dtype=np.float32)
     image = nib.Nifti1Image(data, np.eye(4))
 
-    image.header.set_zooms((2.0, 2.0, 2.0, 1.5))
+    image.header.set_zooms((2.0, 2.0, 2.0, 1500.0))
+    image.header.set_xyzt_units("mm", "msec")
 
     nib.save(image, str(path))
 

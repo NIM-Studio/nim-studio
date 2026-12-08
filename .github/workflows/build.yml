@@ -124,7 +124,7 @@ jobs:
             --windowed `
             --name "NIM-Studio-v0.1.1-beta-Windows" `
             --paths src `
-            --icon "src/nim_studio/assets/NIMicon.png" `
+            --icon "src/nim_studio/assets/NIMicon-windows.ico" `
             --add-data "src/nim_studio/assets:nim_studio/assets" `
             --add-data "src/nim_studio/legal:nim_studio/legal" `
             src/nim_studio/__main__.py

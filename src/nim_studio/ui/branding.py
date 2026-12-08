@@ -39,6 +39,7 @@ class BrandingMixin:
             return
 
         candidate_paths = [
+            *([self.get_asset_path("NIMicon-windows.ico")] if sys.platform == "win32" else []),
             self.get_asset_path("NIMicon.png"),
             self.get_asset_path("NIMlogo.png"),
             Path.cwd() / "NIMicon.png",
