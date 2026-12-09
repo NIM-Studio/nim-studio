@@ -202,7 +202,14 @@ class NIMStudio(
     #        self.catalogue_tab,
     #        "Catalogue Builder"
     #    )
-icm_logo.setStyleSheet("background-color: transparent; border: none;")
+        icm_logo.setStyleSheet("""
+            QLabel#ICMHeaderLogo {
+                background-color: transparent;
+                border: none;
+            }
+        """)
+        icm_logo.setAutoFillBackground(False)
+
         for index in range(self.tabs.count()):
             self.module_sidebar.addItem(self.tabs.tabText(index))
         self.module_sidebar.currentRowChanged.connect(self.tabs.setCurrentIndex)
@@ -219,7 +226,7 @@ icm_logo.setStyleSheet("background-color: transparent; border: none;")
         self.build_preview_tab()
         self.build_report_tab()
         self.build_duplicate_tab()
-    #    self.build_catalogue_tab()
+        # self.build_catalogue_tab()
 
         self.apply_style()
         self.connect_auto_preview()
