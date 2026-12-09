@@ -202,7 +202,7 @@ class NIMStudio(
     #        self.catalogue_tab,
     #        "Catalogue Builder"
     #    )
-icm_logo.setStyleSheet("background-color: #transparent; border: none;")
+icm_logo.setStyleSheet("background-color: transparent; border: none;")
         for index in range(self.tabs.count()):
             self.module_sidebar.addItem(self.tabs.tabText(index))
         self.module_sidebar.currentRowChanged.connect(self.tabs.setCurrentIndex)
