@@ -122,17 +122,18 @@ jobs:
             --clean `
             --onefile `
             --windowed `
-            --name "NIM-Studio-v0.1.1-beta-Windows" `
+            --name "NIM-Studio-v1.0.0-dev-Windows" `
             --paths src `
             --icon "src/nim_studio/assets/NIMicon-windows.ico" `
             --add-data "src/nim_studio/assets:nim_studio/assets" `
+            --add-data "src/nim_studio/templates:nim_studio/templates" `
             --add-data "src/nim_studio/legal:nim_studio/legal" `
             src/nim_studio/__main__.py
 
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           New-Item -ItemType Directory -Force release-assets
-          Copy-Item "dist/NIM-Studio-v0.1.1-beta-Windows.exe" release-assets/
+          Copy-Item "dist/NIM-Studio-v1.0.0-dev-Windows.exe" release-assets/
 
       - name: Build native macOS application
         if: runner.os == 'macOS'
@@ -149,6 +150,7 @@ jobs:
             --osx-bundle-identifier "org.nimstudio.desktop" \
             --icon "src/nim_studio/assets/NIMicon.png" \
             --add-data "src/nim_studio/assets:nim_studio/assets" \
+            --add-data "src/nim_studio/templates:nim_studio/templates" \
             --add-data "src/nim_studio/legal:nim_studio/legal" \
             src/nim_studio/__main__.py
 
@@ -172,7 +174,7 @@ jobs:
             -srcfolder dmg-staging \
             -ov \
             -format UDZO \
-            "release-assets/NIM-Studio-v0.1.1-beta-${{ matrix.platform }}-unsigned.dmg"
+            "release-assets/NIM-Studio-v1.0.0-dev-${{ matrix.platform }}-unsigned.dmg"
 
       - name: Build Linux application
         if: runner.os == 'Linux'
@@ -186,6 +188,7 @@ jobs:
             --name nim-studio \
             --paths src \
             --add-data "src/nim_studio/assets:nim_studio/assets" \
+            --add-data "src/nim_studio/templates:nim_studio/templates" \
             --add-data "src/nim_studio/legal:nim_studio/legal" \
             src/nim_studio/__main__.py
 
@@ -225,7 +228,7 @@ jobs:
           ARCH=x86_64 ./appimagetool.AppImage \
             --appimage-extract-and-run \
             AppDir \
-            release-assets/NIM-Studio-v0.1.1-beta-Linux-x86_64.AppImage
+            release-assets/NIM-Studio-v1.0.0-dev-Linux-x86_64.AppImage
 
           chmod +x release-assets/*.AppImage
           file release-assets/*.AppImage

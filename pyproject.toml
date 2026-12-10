@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nim-studio"
-version = "0.1.1b1"
+version = "1.0.0.dev0"
 description = "NIM Studio: Neuroinformatics Management Studio"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -72,6 +72,8 @@ where = ["src"]
 [tool.setuptools.package-data]
 nim_studio = [
     "assets/*",
+    "templates/*",
+    "templates/**/*",
     "legal/*",
     "legal/third_party/**/*",
     "docs/build/html/*",

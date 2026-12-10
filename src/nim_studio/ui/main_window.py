@@ -1,5 +1,5 @@
 """Main application window and original initialization sequence."""
-from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTimer, QVBoxLayout, QWidget
+from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTimer, QVBoxLayout, QWidget, QPixmap, Qt
 try:
     from PySide6.QtWidgets import QListWidget
 except ImportError:
@@ -137,7 +137,22 @@ class NIMStudio(
         top_bar.addWidget(self.logo_label)
         top_bar.addLayout(title_box)
         top_bar.addStretch()
-        top_bar.addWidget(self.create_theme_toggle())
+        header_controls = QVBoxLayout()
+        header_controls.setSpacing(4)
+        icm_logo = QLabel()
+        icm_logo.setObjectName("ICMHeaderLogo")
+        icm_logo.setAccessibleName("Paris Brain Institute")
+        icm_logo.setToolTip("Paris Brain Institute (ICM)")
+        icm_logo.setAlignment(Qt.AlignCenter)
+        pixmap = QPixmap(str(self.get_asset_path("ICM_logo.png")))
+        if not pixmap.isNull():
+            # The packaged original is 995 × 287 pixels; scale to ~10%.
+            icm_logo.setPixmap(pixmap.scaled(100, 29, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            icm_logo.setFixedSize(106, 35)
+            icm_logo.setStyleSheet("background-color: #ffffff; border-radius: 4px;")
+            header_controls.addWidget(icm_logo, 0, Qt.AlignRight)
+        header_controls.addWidget(self.create_theme_toggle(), 0, Qt.AlignRight)
+        top_bar.addLayout(header_controls)
 
         self.tabs = QTabWidget()
 
