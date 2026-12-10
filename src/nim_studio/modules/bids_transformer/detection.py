@@ -134,10 +134,7 @@ class TransformerDetectionMixin:
             status = "ok"
             detection_rule = f"BIDS suffix: {bids_suffix}"
             if not task:
-                task = "rest" if "task-rest" in name_lower or "rest" in name_lower else ""
-                if not task:
-                    status = "review"
-                    warning = "Task entity requires explicit confirmation."
+                task = "rest" if "task-rest" in name_lower or "rest" in name_lower else "task"
 
         elif bids_suffix in ["events", "physio", "stim"]:
             modality = "func"
@@ -295,43 +292,13 @@ class TransformerDetectionMixin:
         status = detected_tmp["status"]
         detection_rule = detected_tmp.get("detection_rule", detection_rule)
 
-        # Raw conversion is deliberately outside the lightweight organization workflow.
-        is_raw = extension in {".dcm", ".ima", ".par", ".rec"}
-        if not extension and source_path.is_file():
-            try:
-                from pydicom.misc import is_dicom
-                is_raw = is_dicom(source_path)
-            except (ImportError, OSError):
-                pass
-        if is_raw:
-            status = "excluded"
-            warning = "Raw format requires external conversion; original retained."
-            detection_rule = "conversion deferred"
-        elif source_path.is_file() and extension in {".nii", ".nii.gz"}:
-            # Header-only evidence can expose conflicting filenames, not prove modality.
-            try:
-                import nibabel as nib
-                shape = nib.load(str(source_path)).shape
-                if suffix in {"T1w", "T2w", "FLAIR"} and len(shape) > 3 and shape[3] > 1:
-                    status = "review"
-                    warning = (warning + " 4D header conflicts with anatomical suffix; verify modality.").strip()
-                elif suffix in {"bold", "dwi"} and (len(shape) < 4 or shape[3] <= 1):
-                    status = "review"
-                    warning = (warning + " Header does not show expected multi-volume recording; verify.").strip()
-            except Exception:
-                status = "review"
-                warning = (warning + " Header not verified; inspect recording.").strip()
-
         if allowed_modality is not None and modality != allowed_modality:
             status = "excluded"
             warning = "Excluded by modality filter."
             detection_rule = "excluded by selected detection mode"
 
-        if status != "excluded" and modality not in ["dataset", "metadata", "phenotype", "sourcedata/vendor"] and not subject:
-            candidate = re.search(r"(?:^|[_-])([A-Za-z]?[0-9]{2,})(?=[_.-]|$)", source_path.name)
-            subject = candidate.group(1) if candidate else "unknown"
-            if candidate:
-                warning = (warning + " Candidate identifier inferred from filename; confirm participant identity.").strip()
+        if modality not in ["dataset", "metadata", "phenotype", "sourcedata/vendor"] and not subject:
+            subject = "unknown"
             warning = (warning + " Missing subject ID; please correct before transfer.").strip()
             status = "review"
 
