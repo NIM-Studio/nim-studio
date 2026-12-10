@@ -10,7 +10,7 @@ class ProjectPlanTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name) / "study"
+        self.root = Path(self.temp.name).resolve() / "study"
 
     def test_beta_preserved(self):
         self.assertEqual({k:list(v) for k,v in BETA.items()}, PROJECT_BRANCHES)

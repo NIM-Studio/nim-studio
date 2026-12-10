@@ -1,4 +1,4 @@
-import json
+﻿import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +9,7 @@ class DatasetOrganizerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
     def test_custom_labels_and_independent_coverage(self):
         from nim_studio.modules.dataset_setup.design import participant_labels
         self.assertEqual(participant_labels("A7, sub-PILOT", 2, 3), ["sub-A7", "sub-PILOT"])
