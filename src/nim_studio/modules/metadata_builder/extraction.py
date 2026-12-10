@@ -1,6 +1,7 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from nim_studio.core.compat import Counter, Path, json, os, re
 from nim_studio.standards.bids_modalities import BIDS_MODALITIES
+from nim_studio.services.research_metadata import BIDS_DATATYPES
 
 
 class MetadataExtractionMixin:
@@ -51,14 +52,14 @@ class MetadataExtractionMixin:
         except Exception:
             relative = Path(file_path.name)
 
-        subject = self.extract_bids_entity_from_path(file_path, "sub")
-        session = self.extract_bids_entity_from_path(file_path, "ses")
+        subject = self.extract_bids_entity_from_path(relative, "sub")
+        session = self.extract_bids_entity_from_path(relative, "ses")
         task = self.extract_bids_entity_from_name(file_path.name, "task")
         acq = self.extract_bids_entity_from_name(file_path.name, "acq")
         run = self.extract_bids_entity_from_name(file_path.name, "run")
         desc = self.extract_bids_entity_from_name(file_path.name, "desc")
         space = self.extract_bids_entity_from_name(file_path.name, "space")
-        datatype = self.extract_datatype_from_path(file_path)
+        datatype = self.extract_datatype_from_path(relative)
         suffix = self.extract_suffix_from_filename(file_path.name)
         extension = self.get_file_extension(file_path)
 
@@ -126,7 +127,7 @@ class MetadataExtractionMixin:
         datatype = row.get("datatype", "")
         suffix = row.get("suffix", "")
         task = row.get("task", "")
-        if not datatype or datatype == "n/a" or not suffix or suffix == "n/a":
+        if datatype not in BIDS_DATATYPES or not suffix or suffix == "n/a":
             return ""
         if suffix in ["bval", "bvec"]:
             return ""
@@ -171,7 +172,10 @@ class MetadataExtractionMixin:
             sources["BIDSSuffix"] = "filename"
         return data, sources
 
-    def load_existing_sidecar_json_for_file(self, file_path):
+    def load_existing_sidecar_json_for_file(self, file_path, root=None):
+        if root is not None and file_path.suffix.lower() != ".json":
+            from nim_studio.services.metadata_sources import inherited_metadata
+            return inherited_metadata(root, file_path)
         candidates = []
         name = file_path.name
         if name.endswith(".nii.gz"):
@@ -207,9 +211,12 @@ class MetadataExtractionMixin:
             if len(zooms) >= 3:
                 metadata["VoxelSize"] = [float(zooms[0]), float(zooms[1]), float(zooms[2])]
                 sources["VoxelSize"] = "nifti_header"
-            if len(zooms) >= 4 and float(zooms[3]) > 0:
-                metadata["RepetitionTime"] = float(zooms[3])
-                sources["RepetitionTime"] = "nifti_header"
+            # A fourth axis is not necessarily time. BIDS TR is in seconds.
+            _, time_unit = header.get_xyzt_units()
+            scale = {"sec": 1.0, "msec": 0.001, "usec": 0.000001}.get(time_unit)
+            if scale and len(zooms) >= 4 and float(zooms[3]) > 0 and "_bold.nii" in file_path.name.lower():
+                metadata["RepetitionTime"] = float(zooms[3]) * scale
+                sources["RepetitionTime"] = "nifti_header_seconds_inferred"
             metadata["NIfTIDataType"] = str(header.get_data_dtype())
             sources["NIfTIDataType"] = "nifti_header"
         except Exception:
@@ -252,14 +259,9 @@ class MetadataExtractionMixin:
 
         add("Manufacturer", "Manufacturer")
         add("ManufacturerModelName", "ManufacturersModelName")
-        add("DeviceSerialNumber", "DeviceSerialNumber")
-        add("StationName", "StationName")
         add("SoftwareVersions", "SoftwareVersions")
         add("MagneticFieldStrength", "MagneticFieldStrength", lambda x: float(x))
         add("ReceiveCoilName", "ReceiveCoilName")
-        add("InstitutionName", "InstitutionName")
-        add("InstitutionAddress", "InstitutionAddress")
-        add("InstitutionalDepartmentName", "InstitutionalDepartmentName")
         add("ScanningSequence", "ScanningSequence")
         add("SequenceVariant", "SequenceVariant")
         add("ScanOptions", "ScanOptions")
@@ -271,8 +273,6 @@ class MetadataExtractionMixin:
         add("FlipAngle", "FlipAngle", lambda x: float(x))
         add("AcquisitionDuration", "AcquisitionDuration", lambda x: float(x))
         add("BodyPartExamined", "BodyPart")
-        add("ProtocolName", "ProtocolName")
-        add("SeriesDescription", "SeriesDescription")
         add("PixelBandwidth", "PixelBandwidth", lambda x: float(x))
         add("SpacingBetweenSlices", "SpacingBetweenSlices", lambda x: float(x))
         add("SliceThickness", "SliceThickness", lambda x: float(x))
@@ -289,12 +289,11 @@ class MetadataExtractionMixin:
                 if hasattr(item, "RadionuclideTotalDose"):
                     metadata["InjectedRadioactivity"] = float(item.RadionuclideTotalDose)
                     sources["InjectedRadioactivity"] = "dicom_header"
+                    metadata["InjectedRadioactivityUnits"] = "Bq"
+                    sources["InjectedRadioactivityUnits"] = "dicom_header_units"
                 if hasattr(item, "RadionuclideHalfLife"):
                     metadata["TracerRadionuclideHalfLife"] = float(item.RadionuclideHalfLife)
                     sources["TracerRadionuclideHalfLife"] = "dicom_header"
-                if hasattr(item, "RadiopharmaceuticalStartTime"):
-                    metadata["TimeZero"] = str(item.RadiopharmaceuticalStartTime)
-                    sources["TimeZero"] = "dicom_header"
             except Exception:
                 pass
 
