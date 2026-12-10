@@ -1,4 +1,4 @@
-"""Generate a version-stamped copy of the bundled editable Word DMP."""
+﻿"""Generate a version-stamped copy of the bundled editable Word DMP."""
 from functools import lru_cache
 from io import BytesIO
 from xml.sax.saxutils import escape
@@ -9,7 +9,7 @@ from nim_studio.templates import template_bytes
 @lru_cache(maxsize=8)
 def _versioned_dmp(version):
     """Stamp the actual application version in the repeating Word page header."""
-    raw = template_bytes("data_management_plan.docx")
+    raw = template_bytes("NIM-Studio_DMP.docx")
     label = "V." + str(version).strip().lstrip("vV").lstrip(".")
     target = b"__NIM_DMP_VERSION__"
     stamped = escape(label).encode("utf-8")
