@@ -388,7 +388,7 @@ class MetadataViewMixin:
         self.research_workspace = ResearchWorkspace(self)
         self.metadata_workspaces.addTab(self.research_workspace, "Data types & cohort")
         self.manifest_workspace = ManifestWorkspace(self)
-        self.metadata_workspaces.addTab(self.manifest_workspace, "NIM Manifest")
+        self.metadata_workspaces.addTab(self.manifest_workspace, "Manifest")
         self.metadata_workspaces.addTab(preview_box, "Export preview")
         self.metadata_workspaces.currentChanged.connect(self.refresh_metadata_preview)
         outer.addWidget(self.metadata_workspaces, 1)
