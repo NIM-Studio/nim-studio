@@ -1,6 +1,8 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from nim_studio.core.compat import QCheckBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget, Qt
 
+from nim_studio.core.constants import APP_VERSION
+
 
 class StartPageMixin:
     def build_start_tab(self):
@@ -147,7 +149,7 @@ class StartPageMixin:
 
         footer_layout.addStretch(1)
 
-        copyright_label = QLabel("© 2026 Sara Monteiro | NIM Studio v0.1.1-beta | GNU GPL v3")
+        copyright_label = QLabel(f"© 2026 Sara Monteiro | NIM Studio {APP_VERSION} | GNU GPL v3")
         copyright_label.setAlignment(Qt.AlignCenter)
         copyright_label.setObjectName("FooterCopyright")
 

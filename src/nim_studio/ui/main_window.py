@@ -1,5 +1,15 @@
 """Main application window and original initialization sequence."""
 from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTimer, QVBoxLayout, QWidget
+
+try:
+    from PySide6.QtWidgets import QListWidget
+    from PySide6.QtGui import QPixmap
+    from PySide6.QtCore import Qt
+except ImportError:
+    from PySide2.QtWidgets import QListWidget
+    from PySide2.QtGui import QPixmap
+    from PySide2.QtCore import Qt
+
 from nim_studio.core.constants import APP_NAME, APP_SUBTITLE, APP_VERSION, COPYRIGHT_TEXT
 from nim_studio.modules.project_setup.operations import ProjectOperationsMixin
 from nim_studio.modules.dataset_setup.operations import DatasetOperationsMixin
@@ -134,6 +144,49 @@ class NIMStudio(
         top_bar.addLayout(title_box)
         top_bar.addStretch()
 
+        # ICM logo and theme toggle
+        header_controls = QVBoxLayout()
+        header_controls.setSpacing(4)
+
+        icm_logo = QLabel()
+        icm_logo.setObjectName("ICMHeaderLogo")
+        icm_logo.setAccessibleName("Paris Brain Institute")
+        icm_logo.setToolTip("Paris Brain Institute (ICM)")
+        icm_logo.setAlignment(Qt.AlignCenter)
+        icm_logo.setAutoFillBackground(False)
+        icm_logo.setAttribute(Qt.WA_TranslucentBackground, True)
+        icm_logo.setStyleSheet("""
+            QLabel#ICMHeaderLogo {
+                background: transparent;
+                background-color: transparent;
+                border: none;
+            }
+        """)
+
+        pixmap = QPixmap(
+            str(self.get_asset_path("ICM_logo.png"))
+        )
+
+        if not pixmap.isNull():
+            icm_logo.setPixmap(
+                pixmap.scaled(
+                    100,
+                    29,
+                    Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation
+                )
+            )
+            icm_logo.setFixedSize(106, 35)
+            header_controls.addWidget(
+                icm_logo, 0, Qt.AlignRight
+            )
+
+        header_controls.addWidget(
+            self.create_theme_toggle(), 0, Qt.AlignRight
+        )
+
+        top_bar.addLayout(header_controls)
+
         self.tabs = QTabWidget()
 
         root_layout.addLayout(top_bar)
@@ -149,7 +202,6 @@ class NIMStudio(
         self.report_tab = QWidget()
         self.duplicate_tab = QWidget()
         # self.catalogue_tab = QWidget()
-
 
         self.tabs.addTab(
             self.start_tab,
@@ -186,10 +238,10 @@ class NIMStudio(
             "Duplicate Audit"
         )
 
-    #    self.tabs.addTab(
-    #        self.catalogue_tab,
-    #        "Catalogue Builder"
-    #    )
+        # self.tabs.addTab(
+        #     self.catalogue_tab,
+        #     "Catalogue Builder"
+        # )
 
         self.tabs.currentChanged.connect(
             self.update_top_action_button
@@ -204,9 +256,25 @@ class NIMStudio(
         self.build_preview_tab()
         self.build_report_tab()
         self.build_duplicate_tab()
-    #    self.build_catalogue_tab()
+        # self.build_catalogue_tab()
 
         self.apply_style()
         self.connect_auto_preview()
         QTimer.singleShot(0, self.update_tab_visibility)
         self.schedule_preview()
+
+    def closeEvent(self, event):
+        # Never destroy a Qt worker while its local scan is still running.
+        worker = getattr(self, "dm_worker", None)
+        if worker is not None and worker.isRunning():
+            self.dm_summary_label.setText(
+                "An assessment is running. Wait for it to finish before closing."
+            )
+            event.ignore()
+            return
+
+        timer = getattr(self, "dm_refresh_timer", None)
+        if timer is not None:
+            timer.stop()
+
+        super().closeEvent(event)

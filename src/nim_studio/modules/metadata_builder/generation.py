@@ -1,5 +1,6 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from nim_studio.core.compat import csv, json, re
+import io
 from nim_studio.core.constants import APP_NAME, APP_VERSION
 
 
@@ -83,7 +84,20 @@ class MetadataGenerationMixin:
                 "FilesDetected": len(summary.get("scans", [])),
                 "DatatypesDetected": sorted(summary.get("datatypes", {}).keys())
             }
-        return data
+        original = summary.get("existing_description", {})
+        # Keep extension fields and all existing provenance entries. Form values
+        # control the fields exposed by the UI.
+        managed = {"Name", "BIDSVersion", "DatasetType", "License", "Authors", "Keywords",
+                   "Acknowledgements", "HowToAcknowledge", "Funding", "EthicsApprovals",
+                   "ReferencesAndLinks", "DatasetDOI", "GeneratedBy", "SourceDatasets"}
+        for key in ("GeneratedBy", "SourceDatasets"):
+            existing = original.get(key)
+            if isinstance(existing, list) and existing and isinstance(existing[0], dict):
+                if data.get(key):
+                    data[key] = [{**existing[0], **data[key][0]}, *existing[1:], *data[key][1:]]
+                else:
+                    data[key] = existing
+        return {**{k: v for k, v in original.items() if k not in managed}, **data}
 
     def detected_modality_keywords(self):
         summary = getattr(self, "metadata_scan_summary", self.empty_metadata_scan_summary())
@@ -113,19 +127,36 @@ class MetadataGenerationMixin:
         return missing
 
     def participant_columns(self):
-        cols = ["participant_id"]
+        summary = getattr(self, "metadata_scan_summary", {})
+        existing_cols = [c for c in summary.get("existing_participant_columns", []) if c != "participant_id"]
+        workspace = getattr(self, "research_workspace", None)
+        if workspace is not None:
+            existing_cols = workspace.active_cohort_columns(existing_cols)
+        cols = list(dict.fromkeys(["participant_id", *existing_cols]))
         if self.metadata_include_sessions.isChecked():
-            cols.append("sessions")
+
+            if "sessions" not in cols:
+                cols.append("sessions")
         if self.metadata_include_datatypes.isChecked():
-            cols.append("datatypes")
+
+            if "datatypes" not in cols:
+                cols.append("datatypes")
         if self.metadata_include_tasks.isChecked():
-            cols.append("tasks")
+
+            if "tasks" not in cols:
+                cols.append("tasks")
         if self.metadata_include_acqs.isChecked():
-            cols.append("acquisitions")
+
+            if "acquisitions" not in cols:
+                cols.append("acquisitions")
         if self.metadata_include_runs.isChecked():
-            cols.append("runs")
+
+            if "runs" not in cols:
+                cols.append("runs")
         if self.metadata_include_file_counts.isChecked():
-            cols.append("files_detected")
+
+            if "files_detected" not in cols:
+                cols.append("files_detected")
         custom = self.metadata_comma_list(self.metadata_custom_participant_columns.text())
         for col in custom:
             clean = re.sub(r"[^A-Za-z0-9_]", "_", col.strip())
@@ -136,28 +167,32 @@ class MetadataGenerationMixin:
     def build_participants_tsv_text(self):
         summary = getattr(self, "metadata_scan_summary", self.empty_metadata_scan_summary())
         cols = self.participant_columns()
-        lines = ["\t".join(cols)]
-        for participant_id, entry in sorted(summary["subjects"].items()):
-            values = []
+        existing = summary.get("existing_participants", {})
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(output, fieldnames=cols, delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        for participant_id in sorted(set(summary["subjects"]) | set(existing)):
+            entry = summary["subjects"].get(participant_id, {})
+            original = existing.get(participant_id, {})
+            values = {}
             for col in cols:
                 if col == "participant_id":
-                    values.append(participant_id)
-                elif col == "sessions":
-                    values.append(",".join(sorted(entry["sessions"])) or "n/a")
-                elif col == "datatypes":
-                    values.append(",".join(sorted(entry["datatypes"])) or "n/a")
-                elif col == "tasks":
-                    values.append(",".join(sorted(entry["tasks"])) or "n/a")
-                elif col == "acquisitions":
-                    values.append(",".join(sorted(entry["acqs"])) or "n/a")
-                elif col == "runs":
-                    values.append(",".join(sorted(entry["runs"])) or "n/a")
+                    values[col] = participant_id
+                elif col in original:
+                    values[col] = original[col] if original[col] not in ("", None) else "n/a"
+                elif col in {"sessions", "datatypes", "tasks", "acquisitions", "runs"}:
+                    values[col] = ",".join(sorted(entry.get("acqs" if col == "acquisitions" else col, []))) or "n/a"
                 elif col == "files_detected":
-                    values.append(str(entry["files_detected"]))
+                    values[col] = str(entry["files_detected"]) if "files_detected" in entry else "n/a"
                 else:
-                    values.append("")
-            lines.append("\t".join(values))
-        return chr(10).join(lines) + chr(10)
+                    values[col] = "n/a"
+            workspace = getattr(self, "research_workspace", None)
+            if workspace is not None:
+                for col in cols:
+                    if col != "participant_id":
+                        values[col] = workspace.participant_value(participant_id, col, values[col])
+            writer.writerow(values)
+        return output.getvalue()
 
     def build_participants_json_dict(self):
         descriptions = {
@@ -169,10 +204,17 @@ class MetadataGenerationMixin:
             "runs": "Comma-separated run labels inferred from filenames.",
             "files_detected": "Number of files detected for this participant."
         }
-        return {
+        generated = {
             col: {"Description": descriptions.get(col, f"Researcher-defined participant variable: {col}")}
             for col in self.participant_columns()
         }
+        original = getattr(self, "metadata_scan_summary", {}).get("existing_participants_json", {})
+        workspace = getattr(self, "research_workspace", None)
+        for col in generated:
+            generated[col] = original.get(col, generated[col])
+            if workspace is not None:
+                generated[col] = workspace.participant_dictionary(col, generated[col])
+        return generated
 
     def build_sessions_tsv_text(self):
         summary = getattr(self, "metadata_scan_summary", self.empty_metadata_scan_summary())
@@ -244,11 +286,19 @@ class MetadataGenerationMixin:
             merged = {}
             sources = {}
             candidates = record.get("metadata_candidates", [])
+            conflicts = set()
             for candidate in candidates:
                 for key, value in candidate.items():
-                    if key not in merged and not self.is_missing_metadata_value(value):
+                    if self.is_missing_metadata_value(value):
+                        continue
+                    if key in merged and merged[key] != value:
+                        conflicts.add(key)
+                    elif key not in merged:
                         merged[key] = value
-                        sources[key] = "representative_scan"
+                        sources[key] = "consistent_available_candidates"
+            for key in conflicts:
+                merged.pop(key, None)
+                sources.pop(key, None)
 
             if task != "n/a" and "TaskName" not in merged:
                 merged["TaskName"] = task
@@ -273,6 +323,7 @@ class MetadataGenerationMixin:
                 "RecommendedFields": recommended,
                 "MissingRequiredFields": sorted(record.get("missing_required_fields", [])),
                 "MissingRecommendedFields": sorted(record.get("missing_recommended_fields", [])),
+                "ConflictingFieldsOmitted": sorted(conflicts),
                 "FieldSources": sources
             }
             templates[template_name] = data
