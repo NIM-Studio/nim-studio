@@ -1,6 +1,5 @@
 """Main application window and original initialization sequence."""
 from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTimer, QVBoxLayout, QWidget
-
 try:
     from PySide6.QtWidgets import QListWidget
     from PySide6.QtGui import QPixmap
@@ -9,7 +8,6 @@ except ImportError:
     from PySide2.QtWidgets import QListWidget
     from PySide2.QtGui import QPixmap
     from PySide2.QtCore import Qt
-
 from nim_studio.core.constants import APP_NAME, APP_SUBTITLE, APP_VERSION, COPYRIGHT_TEXT
 from nim_studio.modules.project_setup.operations import ProjectOperationsMixin
 from nim_studio.modules.dataset_setup.operations import DatasetOperationsMixin
@@ -190,7 +188,14 @@ class NIMStudio(
         self.tabs = QTabWidget()
 
         root_layout.addLayout(top_bar)
-        root_layout.addWidget(self.tabs)
+        navigation_layout = QHBoxLayout()
+        self.module_sidebar = QListWidget()
+        self.module_sidebar.setObjectName("ModuleSidebar")
+        self.module_sidebar.setFixedWidth(200)
+        self.tabs.tabBar().hide()
+        navigation_layout.addWidget(self.module_sidebar)
+        navigation_layout.addWidget(self.tabs, 1)
+        root_layout.addLayout(navigation_layout, 1)
 
         self.start_tab = QWidget()
         self.project_tab = QWidget()
@@ -243,9 +248,12 @@ class NIMStudio(
         #     "Catalogue Builder"
         # )
 
-        self.tabs.currentChanged.connect(
-            self.update_top_action_button
-        )
+        for index in range(self.tabs.count()):
+            self.module_sidebar.addItem(self.tabs.tabText(index))
+        self.module_sidebar.currentRowChanged.connect(self.tabs.setCurrentIndex)
+        self.tabs.currentChanged.connect(self.module_sidebar.setCurrentRow)
+        self.module_sidebar.setCurrentRow(0)
+        self.tabs.currentChanged.connect(self.update_top_action_button)
 
         self.build_start_tab()
         self.build_project_tab()
@@ -272,9 +280,7 @@ class NIMStudio(
             )
             event.ignore()
             return
-
         timer = getattr(self, "dm_refresh_timer", None)
         if timer is not None:
             timer.stop()
-
         super().closeEvent(event)
