@@ -18,7 +18,7 @@ class DuplicateQuarantineMixin:
 
             manifest_rows = self.build_quarantine_manifest_rows(selected_rows)
 
-            if self.dup_dry_run_only.isChecked():
+            if self.dup_dry_run_only.isChecked() or getattr(self, "dup_result_search_only", False):
                 QMessageBox.information(
                     self,
                     "Preview only enabled",

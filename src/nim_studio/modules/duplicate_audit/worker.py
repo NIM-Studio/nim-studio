@@ -65,6 +65,7 @@ class AuditWorker(QThread, DuplicateScannerMixin, DuplicateMatchingMixin,
                 if option.isChecked():
                     rows.extend(method(files))
             self.check_cancelled()
+            self.dup_scan_diagnostics["exact_hash_enabled"] = self.dup_same_hash.isChecked()
             self.completed.emit((self.root, files, merge_evidence(rows), self.dup_scan_diagnostics))
         except AuditCancelled:
             self.cancelled.emit()
