@@ -27,6 +27,7 @@ class DuplicateScannerMixin:
         }
 
         for path in root.rglob("*"):
+            getattr(self, "check_cancelled", lambda: None)()
             try:
                 if path.is_dir():
                     diagnostics["dirs_scanned"] += 1

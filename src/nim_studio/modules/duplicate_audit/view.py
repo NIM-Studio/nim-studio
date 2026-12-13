@@ -1,5 +1,12 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import Counter, Path, QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSpinBox, QStandardItem, QStandardItemModel, QTableView, QTextEdit, QVBoxLayout, QWidget, Qt, blake3, datetime
+from nim_studio.core.compat import QDialog, Counter, Path, QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSpinBox, QStandardItem, QStandardItemModel, QTableView, QTextEdit, QVBoxLayout, QWidget, Qt, blake3, datetime
+
+from nim_studio.modules.duplicate_audit.evidence import audit_statistics
+from nim_studio.modules.duplicate_audit.worker import AuditWorker
+try:
+    from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
+except ImportError:
+    from PySide2.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 
 class DuplicateViewMixin:
@@ -83,6 +90,7 @@ class DuplicateViewMixin:
 
         self.dup_same_hash = QCheckBox("Exact same content fingerprint")
         self.dup_same_hash.setChecked(False)
+        self.dup_same_hash.setToolTip("Enable to verify byte-identical copies. Filename matches alone never authorize quarantine.")
         hash_note = QLabel("Strongest evidence. Reads local file bytes, groups by size first, then hashes only same-size candidates. Works even when filenames differ.")
         hash_note.setWordWrap(True)
         hash_note.setObjectName("HintLabel")
@@ -251,6 +259,22 @@ class DuplicateViewMixin:
 
         layout.addWidget(intro)
         layout.addWidget(path_box)
+        guidance = QPushButton("Audit guidance & best practices")
+        guidance.setCheckable(True)
+        guidance.setToolTip("Show practical instructions for a safe, targeted audit.")
+        guidance_text = QLabel(
+            "Start with a project, dataset or backup directory rather than an entire drive. "
+            "Filename matches and version-like names are not proof of duplicate content. "
+            "Repeated BIDS metadata can be intentional. Enable exact hashing for verified copies; "
+            "keep cloud placeholders and links excluded. Review provenance and retain an authoritative "
+            "copy before quarantine. Search-only mode is recommended."
+        )
+        guidance_text.setWordWrap(True)
+        guidance_text.setObjectName("HintLabel")
+        guidance_text.hide()
+        guidance.toggled.connect(guidance_text.setVisible)
+        layout.addWidget(guidance)
+        layout.addWidget(guidance_text)
         layout.addWidget(mode_box)
         layout.addWidget(safety_box)
         layout.addWidget(owner_filter_box)
@@ -266,19 +290,19 @@ class DuplicateViewMixin:
         top_action_layout = QHBoxLayout()
         top_action_layout.setSpacing(6)
 
-        self.dup_summary_label = QLabel("Duplicate score: scan not yet run")
+        self.dup_summary_label = QLabel("Audit summary: scan not yet run")
         self.dup_summary_label.setWordWrap(True)
         self.dup_summary_label.setObjectName("HintLabel")
 
         self.dup_clean_bar = QProgressBar()
         self.dup_clean_bar.setRange(0, 100)
         self.dup_clean_bar.setValue(0)
-        self.dup_clean_bar.setFormat("Clean: %p%")
+        self.dup_clean_bar.setFormat("Eligible files: %p%")
 
         self.dup_duplicate_bar = QProgressBar()
         self.dup_duplicate_bar.setRange(0, 100)
         self.dup_duplicate_bar.setValue(0)
-        self.dup_duplicate_bar.setFormat("Duplicate candidates: %p%")
+        self.dup_duplicate_bar.setFormat("Confirmed redundant copies: %p%")
 
         self.dup_type_summary = QTextEdit()
         self.dup_type_summary.setReadOnly(True)
@@ -287,6 +311,9 @@ class DuplicateViewMixin:
         self.dup_type_summary.setPlaceholderText("Duplicate type counts will appear here after scanning.")
 
         self.dup_scan_button = QPushButton("Scan")
+        self.dup_cancel_button = QPushButton("Cancel scan")
+        self.dup_cancel_button.setEnabled(False)
+        self.dup_cancel_button.clicked.connect(self.cancel_duplicate_scan)
         self.dup_quarantine_button = QPushButton("Quarantine Selected")
         self.dup_undo_button = QPushButton("Undo")
         self.dup_export_csv_button = QPushButton("Export CSV")
@@ -307,6 +334,7 @@ class DuplicateViewMixin:
 
         for button in [
             self.dup_scan_button,
+            self.dup_cancel_button,
             self.dup_undo_button,
             self.dup_export_csv_button,
         ]:
@@ -342,7 +370,15 @@ class DuplicateViewMixin:
         self.dup_filter_date = QLineEdit()
         self.dup_filter_date.setPlaceholderText("modified after YYYY-MM-DD")
         self.dup_filter_reason = QComboBox()
-        self.dup_filter_reason.addItems(["all reasons", "same filename across folders", "version-like duplicate in same folder", "same content hash"])
+        self.dup_filter_reason.addItems(["all reasons", "confirmed exact", "potential only", "same filename across folders", "version-like duplicate in same folder"])
+        self.dup_filter_search = QLineEdit()
+        self.dup_filter_search.setPlaceholderText("Search file path, owner or group")
+        self.dup_filter_search.textChanged.connect(self.apply_duplicate_filters)
+        filter_layout.addWidget(QLabel("Search"), 3, 0)
+        filter_layout.addWidget(self.dup_filter_search, 3, 1, 1, 5)
+        self.dup_expand_button = QPushButton("Expand results")
+        self.dup_expand_button.clicked.connect(self.expand_duplicate_results)
+        filter_layout.addWidget(self.dup_expand_button, 3, 6, 1, 2)
 
         self.dup_sort_field = QComboBox()
         self.dup_sort_field.addItems(["none", "size_mb", "size_gb", "modified"])
@@ -424,16 +460,17 @@ class DuplicateViewMixin:
         self.dup_table.setMinimumHeight(280)
         self.dup_model = QStandardItemModel()
         self.dup_table.setModel(self.dup_model)
-        self.dup_model.itemChanged.connect(self.update_duplicate_selection_summary)
+        self.dup_model.itemChanged.connect(self.remember_duplicate_selection)
         self.dup_table.horizontalHeader().sectionClicked.connect(self.toggle_duplicate_column)
         self.dup_report = QTextEdit()
         self.dup_report.setReadOnly(True)
         self.dup_report.setVisible(False)
         self.dup_candidates = []
         self.filtered_dup_candidates = []
+        self.dup_selected_paths = set()
 
         self.dup_filter_note = QLabel(
-            "Tip: click the Older or Newer column header to select/deselect the entire column. By default, older candidates are selected and newer candidates are left unchecked. Review before taking action."
+            "No files are selected by default. Only verified redundant copies are selectable; the reference is protected. Potential matches are review-only. Filters preserve selections; exports include selected files even if hidden."
         )
         self.dup_filter_note.setWordWrap(True)
         self.dup_filter_note.setObjectName("HintLabel")
@@ -511,7 +548,11 @@ class DuplicateViewMixin:
             return False
 
     def scan_duplicates(self):
+        if getattr(self, "dup_worker", None) is not None and self.dup_worker.isRunning():
+            return
         try:
+            if not self.dup_path.text().strip():
+                raise ValueError("Choose an audit folder first.")
             root = Path(self.dup_path.text().strip()).expanduser().resolve()
             if not root.exists() or not root.is_dir():
                 raise ValueError("Please provide a valid folder path.")
@@ -561,29 +602,62 @@ class DuplicateViewMixin:
                 if reply != QMessageBox.Yes:
                     return
 
+            settings = {name: getattr(self, name).isChecked() for name in (
+                "dup_same_name", "dup_version_like", "dup_same_hash",
+                "dup_exclude_hidden", "dup_skip_system_folders", "dup_skip_cloud_files",
+                "dup_skip_symlinks", "dup_use_user_filter",
+            )}
+            if not any(settings[name] for name in ("dup_same_name", "dup_version_like", "dup_same_hash")):
+                raise ValueError("Select at least one detection mode.")
             self.dup_scan_diagnostics = {}
-            self.update_duplicate_progress(stage="Discovery", progress=0)
-            files = self.collect_audit_files(root)
-            candidates = []
-            if self.dup_same_name.isChecked():
-                candidates.extend(self.find_same_name_duplicates(files))
-            if self.dup_version_like.isChecked():
-                candidates.extend(self.find_version_like_duplicates(files))
-            if self.dup_same_hash.isChecked():
-                candidates.extend(self.find_same_hash_duplicates(files))
-            merged = {}
-            for item in candidates:
-                key = str(item["path"])
-                if key not in merged:
-                    merged[key] = item
-                else:
-                    merged[key]["reason"] = merged[key]["reason"] + "; " + item["reason"]
-            self.dup_candidates = self.assign_duplicate_recommendations(list(merged.values()))
-            self.filtered_dup_candidates = list(self.dup_candidates)
-            self.update_duplicate_summary(files, self.dup_candidates)
-            self.dup_report.setPlainText(self.format_duplicate_report(root, files, self.dup_candidates))
+            self.dup_selected_paths = set()
+            self.dup_candidates = []
+            self.populate_duplicate_table([])
+            self.dup_summary_label.setText("Scan in progress")
+            self.dup_worker = AuditWorker(root, settings, self.get_selected_duplicate_users(),
+                                          self.get_duplicate_hash_algorithm(), self.dup_max_file_mb.value(), self)
+            self.dup_worker.progress.connect(self.on_duplicate_worker_progress)
+            self.dup_worker.log.connect(self.append_duplicate_log)
+            self.dup_worker.completed.connect(self.finish_duplicate_scan)
+            self.dup_worker.failed.connect(self.fail_duplicate_scan)
+            self.dup_worker.cancelled.connect(self.cancelled_duplicate_scan)
+            self.dup_worker.finished.connect(self.reset_duplicate_scan_controls)
+            self.dup_scan_button.setEnabled(False)
+            self.dup_cancel_button.setEnabled(True)
+            self.dup_quarantine_button.setEnabled(False)
+            self.dup_worker.start()
         except Exception as e:
             QMessageBox.critical(self, "Duplicate scan error", str(e))
+
+    def on_duplicate_worker_progress(self, values):
+        self.update_duplicate_progress(**values)
+
+    def cancel_duplicate_scan(self):
+        if getattr(self, "dup_worker", None):
+            self.dup_worker.requestInterruption()
+
+    def finish_duplicate_scan(self, result):
+        root, files, candidates, diagnostics = result
+        self.dup_scan_diagnostics = diagnostics
+        self.dup_audit_root = root
+        self.dup_audit_files = files
+        self.dup_candidates = self.assign_duplicate_recommendations(candidates)
+        self.update_duplicate_summary(files, self.dup_candidates)
+        self.dup_report.setPlainText(self.format_duplicate_report(root, files, self.dup_candidates))
+        self.update_duplicate_progress(stage="Complete", progress=100)
+
+    def fail_duplicate_scan(self, error):
+        self.dup_summary_label.setText("Scan failed; no results available.")
+        QMessageBox.critical(self, "Duplicate scan error", error)
+
+    def cancelled_duplicate_scan(self):
+        self.dup_summary_label.setText("Scan cancelled; no partial results retained.")
+        self.update_duplicate_progress(stage="Cancelled", progress=0)
+
+    def reset_duplicate_scan_controls(self):
+        self.dup_scan_button.setEnabled(True)
+        self.dup_cancel_button.setEnabled(False)
+        self.dup_quarantine_button.setEnabled(True)
 
     def populate_duplicate_table(self, candidates):
         if not hasattr(self, "dup_model"):
@@ -603,6 +677,7 @@ class DuplicateViewMixin:
             "modified",
             "hash",
         ]
+        self.dup_model.blockSignals(True)
         self.dup_model.clear()
         self.dup_model.setHorizontalHeaderLabels(columns)
 
@@ -622,14 +697,14 @@ class DuplicateViewMixin:
                 modified = ""
 
             older_check = QStandardItem()
-            older_check.setCheckable(True)
+            older_check.setCheckable(bool(item.get("content_hash")) and older_path == path)
             older_check.setEditable(False)
-            older_check.setCheckState(Qt.Checked)
+            older_check.setCheckState(Qt.Checked if str(older_path) in self.dup_selected_paths and older_check.isCheckable() else Qt.Unchecked)
 
             newer_check = QStandardItem()
-            newer_check.setCheckable(True)
+            newer_check.setCheckable(bool(item.get("content_hash")) and newer_path == path)
             newer_check.setEditable(False)
-            newer_check.setCheckState(Qt.Unchecked)
+            newer_check.setCheckState(Qt.Checked if str(newer_path) in self.dup_selected_paths and newer_check.isCheckable() else Qt.Unchecked)
 
             row_items = [
                 older_check,
@@ -647,7 +722,8 @@ class DuplicateViewMixin:
             ]
             self.dup_model.appendRow(row_items)
 
-        self.refresh_duplicate_column_headers()
+        self.dup_model.blockSignals(False)
+        self.update_duplicate_selection_summary()
 
         if hasattr(self, "dup_table"):
             self.dup_table.resizeColumnsToContents()
@@ -692,10 +768,12 @@ class DuplicateViewMixin:
         self.refresh_duplicate_column_headers()
 
     def update_duplicate_summary(self, files, candidates):
-        total_files = max(1, len(files))
-        duplicate_count = len(candidates)
-        duplicate_percent = round((duplicate_count / total_files) * 100, 2)
-        clean_percent = round(100 - duplicate_percent, 2)
+        stats = audit_statistics(files, candidates)
+        self.dup_scan_diagnostics.update(stats)
+        total_files = len(files)
+        duplicate_count = stats["redundant_copies"]
+        duplicate_percent = round(100 * duplicate_count / max(1, total_files), 2)
+        eligible_percent = round(100 * total_files / max(1, self.dup_scan_diagnostics.get("files_seen", total_files)), 2)
 
         reason_counts = Counter()
         for item in candidates:
@@ -706,17 +784,23 @@ class DuplicateViewMixin:
 
         if hasattr(self, "dup_summary_label"):
             self.dup_summary_label.setText(
-                f"Files scanned: {len(files)} | Duplicate candidates: {duplicate_count} | Clean score: {clean_percent}%"
+                f"Eligible files: {total_files} | Exact groups: {stats['exact_groups']} | Files in exact groups: {stats['exact_group_files']} | Redundant copies: {duplicate_count} | Potential candidates: {stats['potential_candidates']} | Potential savings: {stats['potential_savings_bytes'] / 1024**3:.3f} GiB"
             )
 
         if hasattr(self, "dup_clean_bar"):
-            self.dup_clean_bar.setValue(int(clean_percent))
+            self.dup_clean_bar.setValue(int(eligible_percent))
 
         if hasattr(self, "dup_duplicate_bar"):
             self.dup_duplicate_bar.setValue(int(duplicate_percent))
 
         if hasattr(self, "dup_type_summary"):
-            self.dup_type_summary.setPlainText(reason_text)
+            self.dup_type_summary.setPlainText(
+                reason_text + "\n" + f"Hashed: {self.dup_scan_diagnostics.get('candidate_files_hashed', 0)} | "
+                f"Hash errors: {self.dup_scan_diagnostics.get('hash_errors', 0) + self.dup_scan_diagnostics.get('permission_hash_errors', 0)} | "
+                f"Over size limit: {self.dup_scan_diagnostics.get('skipped_large_for_hash', 0)} | "
+                f"Empty excluded: {self.dup_scan_diagnostics.get('skipped_empty_for_hash', 0)} | "
+                f"Aliases excluded: {self.dup_scan_diagnostics.get('skipped_aliases_for_hash', 0)}"
+            )
 
         self.filtered_dup_candidates = list(candidates)
         if hasattr(self, "populate_duplicate_table"):
@@ -758,7 +842,17 @@ class DuplicateViewMixin:
         if hasattr(self, "dup_filter_reason"):
             reason = self.dup_filter_reason.currentText()
             if reason and reason != "all reasons":
-                candidates = [item for item in candidates if reason in item.get("reason", "")]
+                if reason == "confirmed exact":
+                    candidates = [item for item in candidates if item.get("content_hash")]
+                elif reason == "potential only":
+                    candidates = [item for item in candidates if not item.get("content_hash")]
+                else:
+                    candidates = [item for item in candidates if reason in item.get("reason", "")]
+        query = self.dup_filter_search.text().strip().casefold()
+        if query:
+            candidates = [item for item in candidates if query in " ".join(
+                str(item.get(k, "")) for k in ("path", "reference_path", "owner_username", "group")
+            ).casefold()]
 
         return candidates
 
@@ -766,13 +860,8 @@ class DuplicateViewMixin:
         filtered = self.get_filtered_duplicate_candidates()
         self.filtered_dup_candidates = list(filtered)
         self.populate_duplicate_table(self.filtered_dup_candidates)
-        if hasattr(self, "dup_summary_label"):
-            total = len(getattr(self, "dup_candidates", []))
-            self.dup_summary_label.setText(
-                f"Filtered duplicate candidates: {len(filtered)} | Total candidates: {total}"
-            )
-
     def clear_duplicate_filters(self):
+        self.dup_filter_search.clear()
         if hasattr(self, "dup_filter_min_mb"):
             self.dup_filter_min_mb.clear()
         if hasattr(self, "dup_filter_date"):
@@ -869,19 +958,19 @@ class DuplicateViewMixin:
             newer_item.setCheckState(Qt.Unchecked)
 
             if rule == "select older":
-                older_item.setCheckState(Qt.Checked)
+                older_item.setCheckState(Qt.Checked if older_item.isCheckable() else Qt.Unchecked)
             elif rule == "select newer":
-                newer_item.setCheckState(Qt.Checked)
+                newer_item.setCheckState(Qt.Checked if newer_item.isCheckable() else Qt.Unchecked)
             elif rule == "select shorter path":
                 if len(older_path) <= len(newer_path):
-                    older_item.setCheckState(Qt.Checked)
+                    older_item.setCheckState(Qt.Checked if older_item.isCheckable() else Qt.Unchecked)
                 else:
-                    newer_item.setCheckState(Qt.Checked)
+                    newer_item.setCheckState(Qt.Checked if newer_item.isCheckable() else Qt.Unchecked)
             elif rule == "select longer path":
                 if len(older_path) >= len(newer_path):
-                    older_item.setCheckState(Qt.Checked)
+                    older_item.setCheckState(Qt.Checked if older_item.isCheckable() else Qt.Unchecked)
                 else:
-                    newer_item.setCheckState(Qt.Checked)
+                    newer_item.setCheckState(Qt.Checked if newer_item.isCheckable() else Qt.Unchecked)
 
         self.refresh_duplicate_column_headers()
         self.update_duplicate_selection_summary()
@@ -991,7 +1080,7 @@ class DuplicateViewMixin:
         normalized = []
         for idx, item in enumerate(candidates, start=1):
             item.setdefault("duplicate_group_id", item.get("group", idx))
-            item.setdefault("recommended_action", "QUARANTINE_RECOMMENDED")
+            item.setdefault("recommended_action", "REVIEW")
             item.setdefault("keep_file", item.get("reference_path", item.get("newer_path", "")))
             item.setdefault("candidate_file", item.get("path", item.get("older_path", "")))
             item.setdefault("owner_username", self.get_file_owner_username(Path(item.get("path", ""))) if item.get("path") else "")
@@ -1036,39 +1125,118 @@ class DuplicateViewMixin:
                 f"duplicate groups: {diag.get('live_duplicate_groups', diag.get('exact_duplicate_groups', 0))}"
             )
 
-        QApplication.processEvents()
+
 
     def append_duplicate_log(self, message):
         if not hasattr(self, "dup_live_log"):
             return
         stamp = datetime.now().strftime("%H:%M:%S")
         self.dup_live_log.append(f"{stamp}  {message}")
-        QApplication.processEvents()
+
+
+    def remember_duplicate_selection(self, item):
+        if item.column() not in (0, 1) or not item.isCheckable():
+            return
+        path = self.dup_model.item(item.row(), item.column() + 2).text()
+        if item.checkState() == Qt.Checked:
+            self.dup_selected_paths.add(path)
+        else:
+            self.dup_selected_paths.discard(path)
+        self.update_duplicate_selection_summary()
+
+    def expand_duplicate_results(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Duplicate Audit — expanded results")
+        dialog.resize(1200, 750)
+        layout = QVBoxLayout(dialog)
+        note = QLabel("Shared results and selections. Select verified redundant copies only.")
+        layout.addWidget(note)
+        search = QLineEdit()
+        search.setPlaceholderText("Search path, group or owner")
+        search.setText(self.dup_filter_search.text())
+        search.textChanged.connect(self.dup_filter_search.setText)
+        layout.addWidget(search)
+        groups = QTreeWidget()
+        groups.setHeaderLabels(["Evidence group / file path", "Classification", "Files"])
+        grouped = {}
+        for row in self.dup_candidates:
+            group = row["group"]
+            entry = grouped.setdefault(group, {"paths": set(), "exact": bool(row.get("content_hash"))})
+            entry["paths"].update((str(row["path"]), str(row["reference_path"])))
+        for number, (group, entry) in enumerate(grouped.items(), 1):
+            item = QTreeWidgetItem(groups, [f"{number:04d} — {group}", "Exact" if entry["exact"] else "Review", str(len(entry["paths"]))])
+            item.setData(0, Qt.UserRole, group)
+            for path in sorted(entry["paths"]):
+                child = QTreeWidgetItem(item, [path])
+                child.setData(0, Qt.UserRole, group)
+        groups.itemClicked.connect(lambda item, col: search.setText(item.data(0, Qt.UserRole)))
+        group_actions = QHBoxLayout()
+        retain = QPushButton("Retain selected file")
+        retain.setToolTip("Choose a different reference in a confirmed exact group. Clears selections for that group.")
+        def change_reference():
+            item = groups.currentItem()
+            if item is None or item.parent() is None:
+                return
+            group = item.data(0, Qt.UserRole)
+            try:
+                self.set_duplicate_reference(group, Path(item.text(0)))
+                note.setText(f"Retained reference: {item.text(0)}")
+            except ValueError as exc:
+                QMessageBox.warning(dialog, "Reference selection", str(exc))
+        retain.clicked.connect(change_reference)
+        expand = QPushButton("Expand all groups")
+        collapse = QPushButton("Collapse all groups")
+        clear = QPushButton("Show all rows")
+        expand.clicked.connect(groups.expandAll)
+        collapse.clicked.connect(groups.collapseAll)
+        clear.clicked.connect(search.clear)
+        for button in (expand, collapse, clear, retain):
+            group_actions.addWidget(button)
+        layout.addLayout(group_actions)
+        layout.addWidget(groups)
+        table = QTableView()
+        table.setModel(self.dup_model)
+        table.horizontalHeader().sectionClicked.connect(self.toggle_duplicate_column)
+        layout.addWidget(table)
+        table.resizeColumnsToContents()
+        close = QPushButton("Close")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
+
+    def set_duplicate_reference(self, group, reference):
+        exact = [r for r in self.dup_candidates if r["group"] == group and r.get("content_hash")]
+        if not exact:
+            raise ValueError("Only confirmed exact groups support reference selection.")
+        paths = {p for r in exact for p in (r["path"], r["reference_path"])}
+        if reference not in paths:
+            raise ValueError("Choose a file belonging to this group.")
+        template = exact[0]
+        if all(r["reference_path"] == reference for r in exact):
+            return
+        if not all(p.is_file() for p in paths):
+            raise ValueError("Group files changed; rescan before selecting a reference.")
+        self.dup_selected_paths.difference_update(str(p) for p in paths)
+        replacements = []
+        for path in sorted(paths - {reference}):
+            row = self.duplicate_pair_payload(path, reference, f"same {template['hash_algorithm']} content hash", group)
+            row.update(content_hash=template["content_hash"], hash_algorithm=template["hash_algorithm"],
+                       recommended_action="QUARANTINE_RECOMMENDED",
+                       reclaimable=path.stat().st_nlink == 1 and not path.is_symlink(),
+                       duplicate_group_id=group)
+            replacements.append(row)
+        self.dup_candidates = [r for r in self.dup_candidates if r not in exact] + replacements
+        self.update_duplicate_summary(self.dup_audit_files, self.dup_candidates)
+        self.apply_duplicate_filters()
 
     def update_duplicate_selection_summary(self, *args):
         if not hasattr(self, "dup_model"):
             return
-
-        selected_files = 0
-        selected_gb = 0.0
-
-        for row in range(self.dup_model.rowCount()):
-            for col in [0, 1]:
-                item = self.dup_model.item(row, col)
-                if item is not None and item.checkState() == Qt.Checked:
-                    selected_files += 1
-                    try:
-                        selected_gb += float(self.dup_model.item(row, 9).text())
-                    except Exception:
-                        pass
-
-        text = f"Selected: {selected_files} file(s), {selected_gb:.3f} GB"
-
+        selected = getattr(self, "dup_selected_paths", set())
+        sizes = {str(r["path"]): r["size_bytes"] for r in self.dup_candidates if r.get("content_hash")}
+        selected_gb = sum(sizes.get(path, 0) for path in selected) / 1024**3
         if hasattr(self, "dup_selection_summary_label"):
-            self.dup_selection_summary_label.setText(text)
-
-        if hasattr(self, "dup_summary_label"):
-            base = self.dup_summary_label.text().split(" | Selected:")[0]
-            self.dup_summary_label.setText(f"{base} | {text}")
-
+            self.dup_selection_summary_label.setText(
+                f"Selected: {len(selected)} file(s), {selected_gb:.3f} GiB (including hidden selections)"
+            )
         self.refresh_duplicate_column_headers()

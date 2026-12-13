@@ -22,6 +22,7 @@ class DuplicateHashingMixin:
         # Read existing local file content only. This function never writes, deletes, uploads, or downloads.
         with open(path, "rb") as f:
             while True:
+                getattr(self, "check_cancelled", lambda: None)()
                 chunk = f.read(1024 * 1024)
                 if not chunk:
                     break

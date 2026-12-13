@@ -187,3 +187,39 @@ def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_
     })
     assert "2 errors / 1 warnings" in validator.labels[-1].text()
     assert "Not run" in studio.transform_tool_panels[True][1].labels[-1].text()
+
+
+def test_duplicate_selection_and_reference_safety(studio, tmp_path):
+    from nim_studio.modules.duplicate_audit.evidence import merge_evidence
+    from nim_studio.core.compat import Qt
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.write_bytes(b"identical")
+    b.write_bytes(b"identical")
+    studio.dup_hash_algorithm.setCurrentText("SHA256")
+    studio.dup_path.setText(str(tmp_path))
+    studio.dup_audit_root = tmp_path
+    studio.dup_audit_files = [a, b]
+    studio.dup_scan_diagnostics = {}
+    studio.dup_candidates = merge_evidence(studio.find_same_hash_duplicates([a, b]))
+    studio.update_duplicate_summary([a,b], studio.dup_candidates)
+    row = studio.dup_candidates[0]
+    col = 0 if row["path"] == row["older_path"] else 1
+    assert studio.dup_model.item(0, col).isCheckable()
+    assert not studio.dup_model.item(0, 1-col).isCheckable()
+    assert not studio.dup_selected_paths
+    studio.dup_model.item(0, col).setCheckState(Qt.Checked)
+    assert studio.dup_selected_paths == {str(row["path"])}
+    studio.dup_filter_search.setText("not present")
+    assert studio.dup_model.rowCount() == 0
+    selected = studio.get_selected_duplicate_export_rows()
+    assert len(selected) == 1
+    manifest = studio.build_quarantine_manifest_rows(selected)
+    studio.validate_quarantine_manifest(manifest)
+    row["path"].write_bytes(b"changed")
+    with pytest.raises(ValueError, match="changed"):
+        studio.validate_quarantine_manifest(manifest)
+    row["path"].write_bytes(b"identical")
+    studio.dup_filter_search.clear()
+    studio.set_duplicate_reference(row["group"], row["path"])
+    assert not studio.dup_selected_paths
+    assert studio.dup_candidates[0]["reference_path"] == row["path"]
