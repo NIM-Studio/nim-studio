@@ -117,14 +117,21 @@ def stylesheet(t, check_icon=""):
     QPushButton#ScanGreenButton:disabled, QPushButton#CreateButton:disabled {
         background: @panel; color: @muted; border: 1px solid @line;
     }
+    QPushButton#DuplicateQuarantineAction { background: @bad; color: @bg; border: 1px solid @bad; font-weight: 650; }
+    QPushButton#DuplicateQuarantineAction:disabled { background: @panel; color: @muted; border: 1px solid @line; }
     QPushButton#ThemeToggle { background: @soft; color: @accent; padding: 7px 14px; }
     QPushButton#FooterLink { border: none; background: transparent; color: @muted; padding: 0 4px; font-size: 9pt; }
     QPushButton#FooterLink:hover { color: @accent; }
-    QTableView {
+    QTableView, QTreeWidget#DuplicateGroupTree {
         background: @panel; alternate-background-color: @soft; color: @text;
         border: 1px solid @line; border-radius: 6px; gridline-color: @line;
         selection-background-color: @primary; selection-color: white;
     }
+    QSplitter#DuplicateWorkspaceSplitter::handle { background: @line; border-radius: 4px; }
+    QSplitter#DuplicateWorkspaceSplitter::handle:hover { background: @accent; }
+    QTreeWidget#DuplicateGroupTree::indicator { width: 15px; height: 15px; border: 1px solid @muted; border-radius: 3px; background: @bg; }
+    QTreeWidget#DuplicateGroupTree::indicator:checked { background: @primary; border-color: @accent; image: url("@check"); }
+    QTreeWidget#DuplicateGroupTree::item { padding: 5px 2px; min-height: 19px; }
     QHeaderView::section { background: @soft; color: @muted; border: 0;
         border-bottom: 1px solid @line; padding: 8px; font-weight: 600; }
     QScrollArea { border: none; background: @bg; }
@@ -138,6 +145,17 @@ def stylesheet(t, check_icon=""):
     QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
     QProgressBar { background: @soft; border: 1px solid @line; border-radius: 6px; text-align: center; }
     QProgressBar::chunk { background: @primary; border-radius: 5px; }
+    QLabel#DuplicateRateValue { color: @text; font-weight: 650; font-size: 12px; }
+    QProgressBar#DuplicateScanTrack, QProgressBar#DuplicateRateEligible,
+    QProgressBar#DuplicateRateConfirmed, QProgressBar#DuplicateRatePotential {
+        background: @line; border: none; border-radius: 2px; padding: 0;
+    }
+    QProgressBar#DuplicateScanTrack::chunk { background: @accent; border-radius: 2px; }
+    QProgressBar#DuplicateRateEligible::chunk { background: @good; border-radius: 2px; }
+    QProgressBar#DuplicateRateConfirmed::chunk { background: @bad; border-radius: 2px; }
+    QProgressBar#DuplicateRatePotential::chunk { background: @warn; border-radius: 2px; }
+    QProgressBar#DuplicateRateEligible, QProgressBar#DuplicateRateConfirmed,
+    QProgressBar#DuplicateRatePotential { color: @text; font-weight: 600; }
     """.replace("@bg", t["bg"]).replace("@panel", t["panel"]).replace("@soft", t["soft"]).replace(
         "@text", t["text"]).replace("@muted", t["muted"]).replace("@line", t["line"]).replace(
         "@accent", t["accent"]).replace("@primary", t["primary"]).replace("@good", t["good"]).replace(

@@ -187,3 +187,142 @@ def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_
     })
     assert "2 errors / 1 warnings" in validator.labels[-1].text()
     assert "Not run" in studio.transform_tool_panels[True][1].labels[-1].text()
+
+
+def test_duplicate_selection_and_reference_safety(studio, tmp_path):
+    from nim_studio.modules.duplicate_audit.evidence import merge_evidence
+    from nim_studio.core.compat import Qt
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.write_bytes(b"identical")
+    b.write_bytes(b"identical")
+    studio.dup_hash_algorithm.setCurrentText("SHA256")
+    studio.dup_path.setText(str(tmp_path))
+    studio.dup_audit_root = tmp_path
+    studio.dup_audit_files = [a, b]
+    studio.dup_scan_diagnostics = {}
+    studio.dup_candidates = merge_evidence(studio.find_same_hash_duplicates([a, b]))
+    studio.update_duplicate_summary([a,b], studio.dup_candidates)
+    row = studio.dup_candidates[0]
+    col = 0 if row["path"] == row["older_path"] else 1
+    assert studio.dup_model.item(0, col).isCheckable()
+    assert not studio.dup_model.item(0, 1-col).isCheckable()
+    assert not studio.dup_selected_paths
+    studio.dup_model.item(0, col).setCheckState(Qt.Checked)
+    assert studio.dup_selected_paths == {str(row["path"])}
+    studio.dup_filter_search.setText("not present")
+    assert studio.dup_model.rowCount() == 0
+    selected = studio.get_selected_duplicate_export_rows()
+    assert len(selected) == 1
+    manifest = studio.build_quarantine_manifest_rows(selected)
+    studio.validate_quarantine_manifest(manifest)
+    row["path"].write_bytes(b"changed")
+    with pytest.raises(ValueError, match="changed"):
+        studio.validate_quarantine_manifest(manifest)
+    row["path"].write_bytes(b"identical")
+    studio.dup_filter_search.clear()
+    studio.set_duplicate_reference(row["group"], row["path"])
+    assert not studio.dup_selected_paths
+    assert studio.dup_candidates[0]["reference_path"] == row["path"]
+
+
+def test_duplicate_group_explorer_and_expanded_workspace(studio, tmp_path, qtbot):
+    from nim_studio.core.compat import Qt, QTimer, QApplication
+    from nim_studio.modules.duplicate_audit.evidence import merge_evidence
+    a, b = tmp_path / "a.nii.gz", tmp_path / "b.nii.gz"
+    a.write_bytes(b"identical")
+    b.write_bytes(b"identical")
+    studio.dup_hash_algorithm.setCurrentText("SHA256")
+    studio.dup_audit_root = tmp_path
+    studio.dup_audit_files = [a, b]
+    studio.dup_scan_diagnostics = {}
+    studio.dup_candidates = merge_evidence(studio.find_same_hash_duplicates([a, b]))
+    studio.update_duplicate_summary([a,b], studio.dup_candidates)
+    assert studio.dup_metrics["redundant_copies"].text() == "1"
+    assert studio.dup_metrics["exact_groups"].text() == "1"
+    group = studio.dup_group_tree.topLevelItem(0)
+    assert group.childCount() == 2
+    reference = group.child(0)
+    duplicate = group.child(1)
+    assert reference.text(1) == "Retained reference"
+    assert reference.data(4, Qt.CheckStateRole) is None
+    duplicate.setCheckState(4, Qt.Checked)
+    assert studio.dup_selected_paths == {duplicate.data(0, Qt.UserRole + 1)}
+    studio.dup_filter_extension.setText(".csv")
+    studio.apply_duplicate_filters()
+    assert studio.dup_group_tree.topLevelItemCount() == 0
+    assert len(studio.dup_selected_paths) == 1
+    studio.clear_duplicate_filters()
+    assert studio.dup_group_tree.topLevelItem(0).child(1).checkState(4) == Qt.Checked
+    studio.clear_all_duplicate_rows()
+    assert not studio.dup_selected_paths
+    assert studio.dup_group_tree.topLevelItem(0).child(1).checkState(4) == Qt.Unchecked
+    # Expanded workspace moves the original widgets; no duplicated state or controls.
+    observed = []
+    def close_expanded():
+        dlg = QApplication.activeModalWidget()
+        observed.append(studio.dup_results_box.parent() is dlg)
+        if dlg:
+            dlg.accept()
+    QTimer.singleShot(100, close_expanded)
+    studio.expand_duplicate_results()
+    assert observed == [True]
+    assert studio.dup_results_box.parent() is studio.dup_workspace_splitter
+    assert studio.dup_expand_button.isEnabled()
+
+
+def test_duplicate_settings_and_search_only_controls(studio):
+    assert not studio.dup_settings_tabs.isHidden()
+    studio.dup_settings_button.setChecked(False)
+    assert studio.dup_settings_tabs.isHidden()
+    studio.dup_settings_button.setChecked(True)
+    assert not studio.dup_settings_tabs.isHidden()
+    assert studio.dup_settings_tabs.count() == 4
+    assert not studio.dup_quarantine_button.isEnabled()
+    studio.dup_dry_run_only.setChecked(False)
+    assert studio.dup_quarantine_button.isEnabled()
+    studio.dup_dry_run_only.setChecked(True)
+    assert not studio.dup_quarantine_button.isEnabled()
+
+
+def test_duplicate_splitter_and_deep_scope(studio):
+    assert studio.dup_top_splitter.count() == 2
+    assert studio.dup_top_splitter.widget(1).widget() is studio.dup_dashboard_box
+    assert studio.dup_workspace_splitter.widget(1) is studio.dup_results_box
+    assert not hasattr(studio, "dup_deep_scan_confirm")
+    studio.dup_scan_scope.setCurrentIndex(1)
+    assert studio.dup_dry_run_only.isChecked()
+    assert not studio.dup_dry_run_only.isEnabled()
+    assert not studio.dup_quarantine_button.isEnabled()
+    studio.dup_result_search_only = True
+    studio.dup_scan_scope.setCurrentIndex(0)
+    studio.dup_dry_run_only.setChecked(False)
+    assert not studio.dup_quarantine_button.isEnabled()
+
+
+def test_duplicate_rate_bars(studio):
+    studio.dup_scan_diagnostics = {"files_seen": 100, "exact_hash_enabled": True}
+    stats = {"eligible_files": 80, "redundant_copies": 8, "potential_candidates": 20}
+    studio.update_duplicate_rate_bars(stats)
+    assert studio.dup_rate_bars["eligible"][0].format() == "Eligible files: 80.00%"
+    assert studio.dup_rate_bars["confirmed"][0].value() == 1000
+    assert studio.dup_rate_bars["potential"][0].value() == 2500
+    studio.dup_scan_diagnostics["exact_hash_enabled"] = False
+    studio.update_duplicate_rate_bars(stats)
+    assert "Not assessed" in studio.dup_rate_bars["confirmed"][0].format()
+    studio.update_duplicate_rate_bars({})
+    assert all(bar.value() == 0 for bar, _ in studio.dup_rate_bars.values())
+
+
+def test_duplicate_slim_tracks_and_spinner(studio, qtbot):
+    assert studio.dup_progress_bar.height() == 5
+    assert not studio.dup_progress_bar.isTextVisible()
+    studio.update_duplicate_progress(stage="Hashing", progress=37)
+    assert studio.dup_progress_value.text() == "37%"
+    spinner = studio.dup_spinner
+    spinner.set_status("running")
+    assert spinner.timer.isActive()
+    angle = spinner.angle
+    qtbot.waitUntil(lambda: spinner.angle != angle, timeout=1000)
+    studio.cancelled_duplicate_scan()
+    assert spinner.status == "cancelled"
+    assert not spinner.timer.isActive()

@@ -34,7 +34,8 @@ class DuplicateMatchingMixin:
             "reference_path": reference,
             "keep_file": reference,
             "candidate_file": candidate,
-            "recommended_action": "QUARANTINE_RECOMMENDED",
+            "recommended_action": "REVIEW",
+            "reclaimable": False,
             "owner_username": owner,
             "reason": reason,
             "group": group,
@@ -47,24 +48,27 @@ class DuplicateMatchingMixin:
     def find_same_name_duplicates(self, files):
         by_name = {}
         for path in files:
+            getattr(self, "check_cancelled", lambda: None)()
             by_name.setdefault(path.name.lower(), []).append(path)
 
         candidates = []
         for name, paths in by_name.items():
+            getattr(self, "check_cancelled", lambda: None)()
             if len(paths) > 1 and len({p.parent for p in paths}) > 1:
-                ordered = sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)
+                ordered = sorted(paths, key=lambda p: (p.stat().st_mtime_ns, str(p)), reverse=True)
                 reference = ordered[0]
                 for p in ordered[1:]:
                     candidates.append(self.duplicate_pair_payload(
                         p,
                         reference,
                         "same filename across folders",
-                        name,
+                        f"name:{name}",
                     ))
         return candidates
 
     def version_base_name(self, path):
-        stem = path.stem.lower()
+        suffix = ".nii.gz" if path.name.lower().endswith(".nii.gz") else path.suffix.lower()
+        stem = path.name[:-len(suffix)].lower() if suffix else path.name.lower()
         tokens = [
             "_copy", "-copy", " copy", "_old", "-old", " old", "_new", "-new", " new",
             "_final", "-final", " final", "_backup", "-backup", " backup", "_bak", "-bak"
@@ -80,25 +84,27 @@ class DuplicateMatchingMixin:
             pos = stem.rfind(prefix)
             if pos > 0 and stem[pos + len(prefix):].isdigit():
                 stem = stem[:pos]
-        return stem + path.suffix.lower()
+        return stem + suffix
 
     def find_version_like_duplicates(self, files):
         by_key = {}
         for path in files:
-            key = (str(path.parent).lower(), self.version_base_name(path))
+            getattr(self, "check_cancelled", lambda: None)()
+            key = (str(path.parent), self.version_base_name(path))
             by_key.setdefault(key, []).append(path)
 
         candidates = []
         for key, paths in by_key.items():
+            getattr(self, "check_cancelled", lambda: None)()
             if len(paths) > 1:
-                ordered = sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)
+                ordered = sorted(paths, key=lambda p: (p.stat().st_mtime_ns, str(p)), reverse=True)
                 reference = ordered[0]
                 for p in ordered[1:]:
                     candidates.append(self.duplicate_pair_payload(
                         p,
                         reference,
                         "version-like duplicate in same folder",
-                        key[1],
+                        f"version:{key[0]}/{key[1]}",
                     ))
         return candidates
 
@@ -107,14 +113,24 @@ class DuplicateMatchingMixin:
         algorithm = self.get_duplicate_hash_algorithm()
 
         by_size = {}
+        identities = set()
+        skipped_aliases = 0
         skipped_large = 0
         skipped_empty = 0
 
         self.update_duplicate_progress(stage="Grouping by file size", progress=10)
 
         for path in files:
+            getattr(self, "check_cancelled", lambda: None)()
             try:
-                size = path.stat().st_size
+                stat = path.stat()
+                identity = (stat.st_dev, stat.st_ino)
+                if path.is_symlink() or (stat.st_ino and identity in identities):
+                    skipped_aliases += 1
+                    continue
+                if stat.st_ino:
+                    identities.add(identity)
+                size = stat.st_size
                 if size <= 0:
                     skipped_empty += 1
                     continue
@@ -143,11 +159,17 @@ class DuplicateMatchingMixin:
 
         for same_size_files in candidate_size_groups.values():
             for path in same_size_files:
+                getattr(self, "check_cancelled", lambda: None)()
                 try:
                     if self.dup_skip_cloud_files.isChecked() and self.is_cloud_placeholder(path):
                         continue
+                    before = path.stat()
                     digest = self.file_content_hash(path, algorithm)
-                    key = (path.stat().st_size, digest)
+                    after = path.stat()
+                    if (before.st_size, before.st_mtime_ns, before.st_ino) != (after.st_size, after.st_mtime_ns, after.st_ino):
+                        hash_errors += 1
+                        continue
+                    key = (after.st_size, digest)
                     by_hash.setdefault(key, []).append(path)
                     hashed_files += 1
 
@@ -172,23 +194,33 @@ class DuplicateMatchingMixin:
         candidates = []
         duplicate_groups = 0
         for (size, digest), paths in by_hash.items():
+            getattr(self, "check_cancelled", lambda: None)()
             if len(paths) > 1:
                 duplicate_groups += 1
-                ordered = sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)
+                ordered = sorted(paths, key=lambda p: (p.stat().st_mtime_ns, str(p)), reverse=True)
                 reference = ordered[0]
                 for p in ordered[1:]:
                     payload = self.duplicate_pair_payload(
                         p,
                         reference,
                         f"same {algorithm} content hash",
-                        digest[:16],
+                        f"hash:{algorithm}:{size}:{digest}",
                     )
                     payload["content_hash"] = digest
+                    payload["hash_algorithm"] = algorithm
+                    payload["recommended_action"] = "QUARANTINE_RECOMMENDED"
+                    # Hard links and symlinks are not independently reclaimable copies.
+                    try:
+                        stat = p.stat()
+                        payload["reclaimable"] = stat.st_nlink == 1 and not p.is_symlink()
+                    except OSError:
+                        payload["reclaimable"] = False
                     candidates.append(payload)
 
         self.dup_scan_diagnostics = {
             **getattr(self, "dup_scan_diagnostics", {}),
             "skipped_empty_for_hash": skipped_empty,
+            "skipped_aliases_for_hash": skipped_aliases,
             "skipped_large_for_hash": skipped_large,
             "candidate_size_groups": len(candidate_size_groups),
             "candidate_files_hashed": hashed_files,

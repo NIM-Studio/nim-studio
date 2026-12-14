@@ -5,52 +5,30 @@ from nim_studio.core.compat import Path, QFileDialog, QMessageBox, Qt, csv, date
 class DuplicateReportingMixin:
     def get_selected_duplicate_export_rows(self):
         rows = []
-        if not hasattr(self, "dup_model"):
-            return rows
-
-        for row in range(self.dup_model.rowCount()):
-            older_item = self.dup_model.item(row, 0)
-            newer_item = self.dup_model.item(row, 1)
-            older_selected = older_item is not None and older_item.checkState() == Qt.Checked
-            newer_selected = newer_item is not None and newer_item.checkState() == Qt.Checked
-
-            if not older_selected and not newer_selected:
+        selected = getattr(self, "dup_selected_paths", set())
+        seen = set()
+        for item in getattr(self, "dup_candidates", []):
+            path = str(item["path"])
+            if path not in selected or path in seen or not item.get("content_hash"):
                 continue
-
-            older_path = self.dup_model.item(row, 2).text() if self.dup_model.item(row, 2) else ""
-            newer_path = self.dup_model.item(row, 3).text() if self.dup_model.item(row, 3) else ""
-            recommended_action = self.dup_model.item(row, 4).text() if self.dup_model.item(row, 4) else ""
-            owner = self.dup_model.item(row, 5).text() if self.dup_model.item(row, 5) else ""
-            reason = self.dup_model.item(row, 6).text() if self.dup_model.item(row, 6) else ""
-            group = self.dup_model.item(row, 7).text() if self.dup_model.item(row, 7) else ""
-            size_mb = self.dup_model.item(row, 8).text() if self.dup_model.item(row, 8) else ""
-            size_gb = self.dup_model.item(row, 9).text() if self.dup_model.item(row, 9) else ""
-            modified = self.dup_model.item(row, 10).text() if self.dup_model.item(row, 10) else ""
-            content_hash = self.dup_model.item(row, 11).text() if self.dup_model.item(row, 11) else ""
-
-            selected_paths = []
-            if older_selected and older_path:
-                selected_paths.append(("older_path", older_path))
-            if newer_selected and newer_path:
-                selected_paths.append(("newer_path", newer_path))
-
+            seen.add(path)
+            older = item["path"] == item["older_path"]
             rows.append({
-                "export_older": older_selected,
-                "export_newer": newer_selected,
-                "older_path": older_path if older_selected else "",
-                "newer_path": newer_path if newer_selected else "",
-                "selected_paths": "; ".join([p for _, p in selected_paths]),
-                "recommended_action": recommended_action,
+                "export_older": older,
+                "export_newer": not older,
+                "older_path": path if older else "",
+                "newer_path": "" if older else path,
+                "selected_paths": path,
+                "recommended_action": item["recommended_action"],
                 "user_selected_action": "QUARANTINE_SELECTED",
-                "owner_username": owner,
-                "reason": reason,
-                "group": group,
-                "size_mb": size_mb,
-                "size_gb": size_gb,
-                "modified": modified,
-                "content_hash": content_hash,
+                "owner_username": item.get("owner_username", ""),
+                "reason": item["reason"],
+                "group": item["group"],
+                "size_mb": item["size_mb"],
+                "size_gb": item["size_gb"],
+                "modified": "",
+                "content_hash": item["content_hash"],
             })
-
         return rows
 
     def export_duplicate_csv(self):
@@ -105,7 +83,8 @@ class DuplicateReportingMixin:
         lines = [
             f"Audit root: {root}",
             f"Files scanned: {len(files)}",
-            f"Duplicate candidates: {len(candidates)}",
+            f"Evidence rows: {len(candidates)}",
+            f"Confirmed redundant copies: {getattr(self, 'dup_scan_diagnostics', {}).get('redundant_copies', 0)}",
             "",
             "Nothing has been moved or deleted. Review candidates before quarantine.",
             ""
@@ -191,9 +170,10 @@ class DuplicateReportingMixin:
                 "last_opened": accessed,
                 "modified": modified,
                 "created_or_metadata_changed": changed,
-                "hash_algorithm": self.get_duplicate_hash_algorithm() if "content hash" in item.get("reason", "") else "",
+                "hash_algorithm": item.get("hash_algorithm", ""),
                 "content_hash": item.get("content_hash", ""),
                 "size_bytes": size_bytes,
+                "reclaimable": item.get("reclaimable", False),
                 "size_mb": round(size_bytes / (1024 ** 2), 3),
                 "size_gb": round(size_bytes / (1024 ** 3), 3),
                 "reason": item.get("reason", ""),
@@ -216,7 +196,7 @@ class DuplicateReportingMixin:
             rec["duplicate_capacity_bytes_all"] += size
             if row.get("recommended_action") == "QUARANTINE_RECOMMENDED":
                 rec["quarantine_candidates"] += 1
-                rec["quarantine_capacity_bytes"] += size
+                rec["quarantine_capacity_bytes"] += size if row.get("reclaimable") else 0
 
         output = []
         for rec in stats.values():

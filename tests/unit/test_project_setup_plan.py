@@ -1,4 +1,4 @@
-import tempfile
+﻿import tempfile
 import unittest
 from pathlib import Path
 from nim_studio.modules.project_setup.plan import project_plan, component
@@ -10,7 +10,7 @@ class ProjectPlanTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name) / "study"
+        self.root = Path(self.temp.name).resolve() / "study"
 
     def test_beta_preserved(self):
         self.assertEqual({k:list(v) for k,v in BETA.items()}, PROJECT_BRANCHES)
@@ -158,13 +158,13 @@ class ProjectPlanTests(unittest.TestCase):
         from zipfile import ZipFile
         from nim_studio.templates import template_bytes
         from nim_studio.modules.project_setup.dmp_template import dmp_template_bytes
-        source = template_bytes("data_management_plan.docx")
+        source = template_bytes("NIM-Studio_DMP.docx")
         with ZipFile(BytesIO(source)) as template, ZipFile(
                 BytesIO(dmp_template_bytes("v1.0.0"))) as generated:
             self.assertIsNone(template.testzip())
             self.assertIn(b"__NIM_DMP_VERSION__", template.read("word/header1.xml"))
             self.assertEqual(template.read("word/document.xml"), generated.read("word/document.xml"))
-        self.assertEqual(source, template_bytes("data_management_plan.docx"))
+        self.assertEqual(source, template_bytes("NIM-Studio_DMP.docx"))
         with self.assertRaises(ValueError):
             template_bytes("../secret.txt")
 

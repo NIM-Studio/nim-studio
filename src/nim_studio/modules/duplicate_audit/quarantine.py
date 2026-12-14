@@ -1,4 +1,6 @@
 """Extracted beta methods; shared application state retained for compatibility."""
+import hashlib
+
 from nim_studio.core.compat import Path, QFileDialog, QMessageBox, datetime
 
 
@@ -16,7 +18,7 @@ class DuplicateQuarantineMixin:
 
             manifest_rows = self.build_quarantine_manifest_rows(selected_rows)
 
-            if self.dup_dry_run_only.isChecked():
+            if self.dup_dry_run_only.isChecked() or getattr(self, "dup_result_search_only", False):
                 QMessageBox.information(
                     self,
                     "Preview only enabled",
@@ -60,6 +62,8 @@ class DuplicateQuarantineMixin:
             if reply != QMessageBox.Yes:
                 return
 
+            # Revalidate every pair after confirmation, before moving any file.
+            self.validate_quarantine_manifest(manifest_rows)
             quarantine_base.mkdir(parents=True, exist_ok=True)
 
             moved_rows = []
@@ -153,6 +157,9 @@ class DuplicateQuarantineMixin:
 
         quarantine_base = self.get_quarantine_base(audit_root)
         manifest = []
+        selected = set()
+        exact = {str(r["path"]): r for r in getattr(self, "dup_candidates", []) if r.get("content_hash")}
+        references = {str(r["reference_path"]) for r in exact.values()}
 
         for row in selected_rows:
             for path_key in ["older_path", "newer_path"]:
@@ -160,17 +167,25 @@ class DuplicateQuarantineMixin:
                 if not src_text:
                     continue
 
+                if src_text in selected:
+                    continue
+                if src_text not in exact or src_text in references:
+                    raise ValueError("Only confirmed redundant copies may be quarantined; references are protected.")
+                selected.add(src_text)
                 src = Path(src_text)
                 try:
                     relative = src.relative_to(audit_root)
-                except Exception:
-                    relative = Path(*[p for p in src.parts if p not in [src.anchor, "/", ""]])
+                except ValueError:
+                    raise ValueError("Selected file is outside the audit root.")
 
-                target = quarantine_base / str(row.get("group", "group_unknown")) / relative
+                group_key = hashlib.sha256(row["group"].encode()).hexdigest()
+                target = quarantine_base / group_key / relative
 
                 manifest.append({
                     "selected_column": path_key,
                     "candidate_file": str(src),
+                    "reference_file": str(exact[src_text]["reference_path"]),
+                    "hash_algorithm": exact[src_text]["hash_algorithm"],
                     "quarantine_target": str(target),
                     "owner_username": row.get("owner_username", ""),
                     "reason": row.get("reason", ""),
@@ -182,6 +197,21 @@ class DuplicateQuarantineMixin:
                 })
 
         return manifest
+
+    def validate_quarantine_manifest(self, rows):
+        root = getattr(self, "dup_audit_root", None)
+        if root is None or root != Path(self.dup_path.text().strip()).expanduser().resolve():
+            raise ValueError("Audit path changed. Run a new scan.")
+        selected = {row["candidate_file"] for row in rows}
+        for row in rows:
+            src, ref = Path(row["candidate_file"]), Path(row["reference_file"])
+            if str(ref) in selected or src.is_symlink() or ref.is_symlink():
+                raise ValueError("Reference must remain available outside quarantine.")
+            for path in (src, ref):
+                if not path.resolve().is_relative_to(root) or not path.is_file() or self.is_cloud_placeholder(path):
+                    raise ValueError(f"File unavailable or outside audit root: {path}")
+                if self.file_content_hash(path, row["hash_algorithm"]) != row["content_hash"]:
+                    raise ValueError(f"File changed since audit: {path}. Run a new scan.")
 
     def export_quarantine_manifest(self):
         selected_rows = self.get_selected_duplicate_export_rows()

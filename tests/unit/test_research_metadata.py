@@ -1,4 +1,4 @@
-"""Standard-library tests for the multimodal research checkpoint."""
+﻿"""Standard-library tests for the multimodal research checkpoint."""
 import json
 import unittest
 from pathlib import Path
@@ -30,11 +30,11 @@ class ResearchMetadataTests(unittest.TestCase):
 
     def test_brainvision_and_edf_headers_do_not_read_patient_information(self):
         with TemporaryDirectory() as folder:
-            p=Path(folder)/"test.vhdr"
+            p=Path(folder).resolve()/"test.vhdr"
             p.write_text("Brain Vision Data Exchange Header File Version 1.0\nSamplingInterval=2000\nNumberOfChannels=32\nPatientName=Private Name")
             result,_=candidate_header(p)
             self.assertEqual(result,{"SamplingFrequency":500.0,"ChannelCount":32})
-            edf=Path(folder)/"test.edf"
+            edf=Path(folder).resolve()/"test.edf"
             h=bytearray(b" "*256)
             h[8:88]=b"Private Name".ljust(80)
             h[236:244]=b"2".ljust(8)
@@ -55,7 +55,7 @@ class ResearchMetadataTests(unittest.TestCase):
 
     def test_cohort_import_preserves_zeros_and_requires_explicit_matches(self):
         with TemporaryDirectory() as folder:
-            p=Path(folder)/"cohort.tsv"
+            p=Path(folder).resolve()/"cohort.tsv"
             p.write_text("ID\tgroup\n001\tHC\n002\tFTD\n")
             cols,rows=read_table(p)
             self.assertEqual(rows[0]["ID"],"001")
@@ -67,8 +67,8 @@ class ResearchMetadataTests(unittest.TestCase):
 
     def test_export_plan_protects_existing_and_pairs(self):
         with TemporaryDirectory() as folder:
-            source=Path(folder)/"bids"; source.mkdir()
-            review=Path(folder)/"review"
+            source=Path(folder).resolve()/"bids"; source.mkdir()
+            review=Path(folder).resolve()/"review"
             names=["participants.tsv","participants.json","nim_interventions.tsv"]
             result=plan_export_paths(names,review,source,True)
             self.assertEqual(result["participants.tsv"],source/"participants.tsv")
@@ -80,7 +80,7 @@ class ResearchMetadataTests(unittest.TestCase):
 
     def test_official_schema_catalog_reader(self):
         with TemporaryDirectory() as folder:
-            p=Path(folder)/"schema.json"
+            p=Path(folder).resolve()/"schema.json"
             p.write_text(json.dumps({"bids_version":"1.11.2","objects":{"metadata":{"TaskName":{"name":"TaskName","description":"Example"}}}}))
             version,defs=schema_catalog(p)
             self.assertEqual(version,"1.11.2")
