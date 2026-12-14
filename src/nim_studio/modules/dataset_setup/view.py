@@ -613,7 +613,17 @@ class DatasetViewMixin:
             return
         try:
             with open(path, newline="", encoding="utf-8-sig") as file:
-                reader = csv.DictReader(file, delimiter="\t" if path.lower().endswith(".tsv") else ",")
+                sample = file.read(65536)
+                file.seek(0)
+                try:
+                    delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
+                except csv.Error:
+                    delimiter = "\t" if path.lower().endswith(".tsv") else ","
+                reader = csv.DictReader(file, delimiter=delimiter)
+                if reader.fieldnames:
+                    reader.fieldnames = [name.strip() for name in reader.fieldnames]
+                    if len(set(reader.fieldnames)) != len(reader.fieldnames):
+                        raise ValueError("Duplicate column names in participant ID file.")
                 if not reader.fieldnames:
                     raise ValueError("No columns found.")
                 column = self.ask_column(reader.fieldnames)

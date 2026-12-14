@@ -277,6 +277,11 @@ class NIMStudio(
             duplicate_worker.requestInterruption()
             event.ignore()
             return
+        metadata_worker = getattr(self, "metadata_worker", None)
+        if metadata_worker is not None and metadata_worker.isRunning():
+            self.metadata_scan_summary_label.setText("Metadata scan is still running. Wait before closing.")
+            event.ignore()
+            return
         # Never destroy a Qt worker while its local scan is still running.
         worker = getattr(self, "dm_worker", None)
         if worker is not None and worker.isRunning():

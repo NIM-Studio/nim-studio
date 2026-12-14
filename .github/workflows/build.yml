@@ -41,6 +41,12 @@ jobs:
         with:
           python-version: '3.14.5'
 
+      - name: Set distribution version
+        shell: bash
+        run: |
+          NIM_VERSION=$(python -c "import runpy; print(runpy.run_path('src/nim_studio/core/constants.py')['APP_VERSION'])")
+          echo "NIM_VERSION=$NIM_VERSION" >> "$GITHUB_ENV"
+
       - name: Synchronize legal resources
         run: |
           python scripts/sync_legal.py
@@ -122,7 +128,7 @@ jobs:
             --clean `
             --onefile `
             --windowed `
-            --name "NIM-Studio-v1.0.0-dev-Windows" `
+            --name "NIM-Studio-$($env:NIM_VERSION)-Windows" `
             --paths src `
             --icon "src/nim_studio/assets/NIMicon-windows.ico" `
             --add-data "src/nim_studio/assets:nim_studio/assets" `
@@ -133,7 +139,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           New-Item -ItemType Directory -Force release-assets
-          Copy-Item "dist/NIM-Studio-v1.0.0-dev-Windows.exe" release-assets/
+          Copy-Item "dist/NIM-Studio-$($env:NIM_VERSION)-Windows.exe" release-assets/
 
       - name: Build native macOS application
         if: runner.os == 'macOS'
@@ -174,7 +180,7 @@ jobs:
             -srcfolder dmg-staging \
             -ov \
             -format UDZO \
-            "release-assets/NIM-Studio-v1.0.0-dev-${{ matrix.platform }}-unsigned.dmg"
+            "release-assets/NIM-Studio-${NIM_VERSION}-${{ matrix.platform }}-unsigned.dmg"
 
       - name: Build Linux application
         if: runner.os == 'Linux'
@@ -228,7 +234,7 @@ jobs:
           ARCH=x86_64 ./appimagetool.AppImage \
             --appimage-extract-and-run \
             AppDir \
-            release-assets/NIM-Studio-v1.0.0-dev-Linux-x86_64.AppImage
+            "release-assets/NIM-Studio-${NIM_VERSION}-Linux-x86_64.AppImage"
 
           chmod +x release-assets/*.AppImage
           file release-assets/*.AppImage

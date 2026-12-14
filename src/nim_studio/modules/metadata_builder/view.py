@@ -1,12 +1,14 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import Counter, Path, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget, json
+from time import monotonic
+from nim_studio.core.compat import QTimer, QProgressBar, Path, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget, json
 
 
 from nim_studio.modules.metadata_builder.manifest_view import ManifestWorkspace
 from nim_studio.modules.metadata_builder.research_view import ResearchWorkspace
-from nim_studio.services.research_metadata import make_entry, candidate_header, extension
+from nim_studio.modules.metadata_builder.worker import MetadataScanWorker
+from nim_studio.modules.duplicate_audit.widgets import AuditSpinner
 from nim_studio.services.manifest import observed_rows, resolve_metadata_root
-from nim_studio.services.assessment import walk_files, read_json
+from nim_studio.services.assessment import read_json
 
 
 class MetadataViewMixin:
@@ -67,6 +69,51 @@ class MetadataViewMixin:
         scan_layout.addWidget(use_current, 1, 1)
         scan_layout.addWidget(self.metadata_detected_type_label, 2, 0, 1, 3)
         scan_layout.addWidget(self.metadata_scan_summary_label, 3, 0, 1, 3)
+        status_row = QHBoxLayout()
+        self.metadata_cancel_button = QPushButton("Cancel scan")
+        self.metadata_cancel_button.setEnabled(False)
+        self.metadata_cancel_button.clicked.connect(self.cancel_metadata_scan)
+        self.metadata_stage = QLabel("Idle")
+        self.metadata_stage.setObjectName("HintLabel")
+        self.metadata_spinner = AuditSpinner(scan_box)
+        self.metadata_spinner.setAccessibleName("Metadata scan idle")
+        self.metadata_elapsed = QLabel("Elapsed: —")
+        self.metadata_elapsed.setObjectName("HintLabel")
+        status_row.addWidget(self.metadata_cancel_button)
+        status_row.addWidget(self.metadata_stage)
+        status_row.addStretch()
+        status_row.addWidget(self.metadata_spinner)
+        status_row.addWidget(self.metadata_elapsed)
+        scan_layout.addLayout(status_row, 4, 0, 1, 3)
+        self.metadata_progress = QProgressBar()
+        self.metadata_progress.setRange(0, 1)
+        self.metadata_progress.setValue(0)
+        self.metadata_progress.setTextVisible(False)
+        self.metadata_progress.setFixedHeight(5)
+        scan_layout.addWidget(self.metadata_progress, 5, 0, 1, 3)
+        metrics = QHBoxLayout()
+        self.metadata_metrics = []
+        for title in ("Files inspected", "Participants detected", "JSON files inspected", "Successful header reads"):
+            label = QLabel(title + "\n—")
+            label.setObjectName("ScoreCard")
+            label.setWordWrap(True)
+            self.metadata_metrics.append((title, label))
+            metrics.addWidget(label, 1)
+        scan_layout.addLayout(metrics, 6, 0, 1, 3)
+        guidance = QLabel("ⓘ How metadata is extracted")
+        guidance.setObjectName("HintLabel")
+        guidance.setToolTip(
+            "NIM inventories the selected folder and reads BIDS paths, filenames, existing JSON sidecars "
+            "and supported recording headers (NIfTI, DICOM and selected multimodal formats). "
+            "Existing sidecars take precedence over inferred values. Missing and inferred fields require review. "
+            "Hidden and symlinked entries are excluded. Recording files are not modified."
+        )
+        scan_layout.addWidget(guidance, 7, 0, 1, 3)
+        self.metadata_elapsed_timer = QTimer(self)
+        self.metadata_elapsed_timer.setInterval(500)
+        self.metadata_elapsed_timer.timeout.connect(self.update_metadata_elapsed)
+        self.metadata_scan_started = None
+        self.metadata_use_current = use_current
         scan_box.setLayout(scan_layout)
 
         dataset_box = QGroupBox("2. Dataset description: dataset_description.json")
@@ -474,6 +521,8 @@ class MetadataViewMixin:
         return resolve_metadata_root(Path(text).expanduser())
 
     def scan_metadata_source(self):
+        if getattr(self, "metadata_worker", None) is not None:
+            return
         try:
             root = self.get_metadata_scan_root()
         except Exception as e:
@@ -486,11 +535,82 @@ class MetadataViewMixin:
 
         if self.metadata_overrides and QMessageBox.question(self, "Refresh templates", "A new scan will discard manual export-only edits. Continue?") != QMessageBox.Yes:
             return
-        self.metadata_overrides.clear()
         summary = self.empty_metadata_scan_summary()
         summary["root"] = str(root)
         summary["dataset_type"] = self.infer_dataset_type_from_root(root)
         self.metadata_scan_root.setText(str(root))
+        self.metadata_scan_button.setEnabled(False)
+        self.metadata_scan_root.setEnabled(False)
+        self.metadata_browse_scan_button.setEnabled(False)
+        self.metadata_use_current.setEnabled(False)
+        self.metadata_cancel_button.setEnabled(True)
+        self.metadata_scan_started = monotonic()
+        self.metadata_elapsed_timer.start()
+        self.update_metadata_elapsed()
+        self.metadata_spinner.set_status("running")
+        self.metadata_spinner.setAccessibleName("Metadata scan running")
+        self.metadata_stage.setText("Reading inventory and headers…")
+        self.metadata_progress.setRange(0, 0)
+        self.update_metadata_metrics((0, 0, 0, 0))
+        self.metadata_scan_summary_label.setText("Scanning metadata…")
+        self.metadata_worker = MetadataScanWorker(root, summary, self)
+        self.metadata_worker.completed.connect(self.metadata_scan_complete)
+        self.metadata_worker.failed.connect(self.metadata_scan_failed)
+        self.metadata_worker.cancelled.connect(self.metadata_scan_cancelled)
+        self.metadata_worker.progress.connect(self.update_metadata_metrics)
+        self.metadata_worker.finished.connect(self.metadata_worker_finished)
+        self.metadata_worker.start()
+
+    def update_metadata_elapsed(self):
+        if self.metadata_scan_started is not None:
+            seconds = int(monotonic() - self.metadata_scan_started)
+            self.metadata_elapsed.setText(f"Elapsed: {seconds // 60:02d}:{seconds % 60:02d}")
+
+    def update_metadata_metrics(self, counts):
+        for (title, label), count in zip(self.metadata_metrics, counts):
+            label.setText(f"{title}\n{count:,}")
+
+    def cancel_metadata_scan(self):
+        worker = getattr(self, "metadata_worker", None)
+        if worker is not None and worker.isRunning():
+            worker.requestInterruption()
+            self.metadata_cancel_button.setEnabled(False)
+            self.metadata_stage.setText("Cancelling…")
+
+    def metadata_scan_cancelled(self):
+        self.metadata_spinner.set_status("cancelled")
+        self.metadata_spinner.setAccessibleName("Metadata scan cancelled")
+        self.metadata_stage.setText("Cancelled")
+        self.metadata_scan_summary_label.setText("Scan cancelled. No partial inventory was applied.")
+
+    def metadata_worker_finished(self):
+        worker, self.metadata_worker = self.metadata_worker, None
+        self.metadata_scan_button.setEnabled(True)
+        self.metadata_scan_root.setEnabled(True)
+        self.metadata_browse_scan_button.setEnabled(True)
+        self.metadata_use_current.setEnabled(True)
+        self.metadata_cancel_button.setEnabled(False)
+        self.metadata_elapsed_timer.stop()
+        self.update_metadata_elapsed()
+        self.metadata_progress.setRange(0, 1)
+        self.metadata_progress.setValue(1 if self.metadata_spinner.status == "complete" else 0)
+        if self.metadata_spinner.status == "running":
+            self.metadata_spinner.set_status("idle")
+        if worker is not None:
+            worker.deleteLater()
+
+    def metadata_scan_failed(self, message):
+        self.metadata_spinner.set_status("failed")
+        self.metadata_spinner.setAccessibleName("Metadata scan failed")
+        self.metadata_stage.setText("Failed")
+        self.metadata_scan_summary_label.setText("Metadata scan failed: " + message)
+
+    def metadata_scan_complete(self, result):
+        summary, inventory, scan_errors, research_headers = result
+        root = Path(summary["root"])
+        if Path(self.metadata_scan_root.text() or ".").resolve() != root.resolve():
+            return  # Do not publish results for a dataset no longer selected.
+        self.metadata_overrides.clear()
         self.import_existing_dataset_description(root, summary)
         self.import_existing_participants(root, summary)
 
@@ -502,132 +622,9 @@ class MetadataViewMixin:
         if summary["dataset_type"] == "derivative" and not self.metadata_generated_by_name.text().strip():
             self.metadata_generated_by_name.setText(root.name)
 
-        scan_errors = []
-        inventory = []
-        research_headers = {}
-        for file_path, file_stat in walk_files(root, scan_errors):
-            inventory.append(make_entry(file_path.relative_to(root), file_stat.st_size))
-            if file_path.relative_to(root).parts[0] in {"derivatives", "sourcedata", "code", "stimuli", "phenotype"}:
-                continue
-
-            row = self.infer_metadata_scan_row(root, file_path)
-            if extension(file_path.name) in {".edf", ".bdf", ".vhdr", ".snirf", ".nwb", ".tif", ".tiff", ".ome.tif", ".ome.tiff"}:
-                research_headers[row["relative_path"]] = candidate_header(file_path)
-
-            existing_json = self.load_existing_sidecar_json_for_file(file_path, root)
-            nifti_metadata, nifti_sources = self.extract_nifti_bids_metadata(file_path)
-            dicom_metadata, dicom_sources = self.extract_dicom_bids_metadata(file_path)
-            filename_metadata, filename_sources = self.extract_filename_bids_metadata(row)
-
-            merged, sources = self.merge_bids_metadata_with_sources([
-                (filename_metadata, filename_sources),
-                (nifti_metadata, nifti_sources),
-                (dicom_metadata, dicom_sources),
-                (existing_json, {k: "existing_json" for k in existing_json.keys()})
-            ])
-
-            required, recommended = self.get_bids_requirements_for_row(row)
-            missing_required = [field for field in required if self.is_missing_metadata_value(merged.get(field))]
-            missing_recommended = [field for field in recommended if self.is_missing_metadata_value(merged.get(field))]
-
-            row["existing_json_detected"] = "yes" if existing_json else "no"
-            row["bids_metadata"] = merged
-            row["metadata_sources"] = sources
-            row["required_fields"] = required
-            row["recommended_fields"] = recommended
-            row["missing_required_fields"] = missing_required
-            row["missing_recommended_fields"] = missing_recommended
-            row["manual_review_required"] = "yes"
-
-            summary["scans"].append(row)
-
-            if file_path.suffix.lower() == ".json":
-                summary["existing_jsons"].append(row["relative_path"])
-
-            if row["extension"] in [".nii", ".nii.gz"]:
-                summary["nifti_files"] += 1
-                for key, value in nifti_metadata.items():
-                    summary["header_availability"]["nifti"][key] += 1
-                    if value not in [None, "", "n/a"]:
-                        summary["header_values"].setdefault(key, Counter())[str(value)] += 1
-
-            if self.is_dicom_candidate(file_path):
-                if dicom_metadata:
-                    summary["dicom_files"] += 1
-                    for key, value in dicom_metadata.items():
-                        summary["header_availability"]["dicom"][key] += 1
-                        if value not in [None, "", "n/a"]:
-                            summary["header_values"].setdefault(key, Counter())[str(value)] += 1
-
-            subject = row.get("participant_id", "")
-            if subject:
-                entry = summary["subjects"].setdefault(subject, {
-                    "sessions": set(),
-                    "datatypes": set(),
-                    "tasks": set(),
-                    "acqs": set(),
-                    "runs": set(),
-                    "files_detected": 0
-                })
-                entry["files_detected"] += 1
-                for key, target in [
-                    ("session_id", "sessions"),
-                    ("datatype", "datatypes"),
-                    ("task", "tasks"),
-                    ("acq", "acqs"),
-                    ("run", "runs")
-                ]:
-                    value = row.get(key, "")
-                    if value and value != "n/a":
-                        entry[target].add(value)
-
-            session_key = row.get("session_id", "")
-            if subject and session_key and session_key != "n/a":
-                summary["sessions"].setdefault((subject, session_key), {
-                    "participant_id": subject,
-                    "session_id": session_key,
-                    "datatypes": set(),
-                    "tasks": set(),
-                    "files_detected": 0
-                })
-                summary["sessions"][(subject, session_key)]["files_detected"] += 1
-                if row.get("datatype") != "n/a":
-                    summary["sessions"][(subject, session_key)]["datatypes"].add(row["datatype"])
-                if row.get("task") != "n/a":
-                    summary["sessions"][(subject, session_key)]["tasks"].add(row["task"])
-
-            if row.get("datatype") not in ["", "n/a"]:
-                summary["datatypes"][row["datatype"]] += 1
-            if row.get("task") not in ["", "n/a"]:
-                summary["tasks"].add(row["task"])
-            if row.get("acq") not in ["", "n/a"]:
-                summary["acqs"].add(row["acq"])
-            if row.get("run") not in ["", "n/a"]:
-                summary["runs"].add(row["run"])
-            if row.get("suffix") not in ["", "n/a"]:
-                summary["suffixes"].add(row["suffix"])
-
-            for field in missing_required:
-                summary["validation"]["missing_required"][field] += 1
-            for field in missing_recommended:
-                summary["validation"]["missing_recommended"][field] += 1
-
-            template_name = self.infer_modality_json_template_name(row)
-            if template_name:
-                template = summary["modality_json_templates"].setdefault(template_name, {
-                    "datatype": row.get("datatype", "n/a"),
-                    "suffix": row.get("suffix", "n/a"),
-                    "task": row.get("task", "n/a"),
-                    "files_detected": 0,
-                    "metadata_candidates": [],
-                    "missing_required_fields": set(),
-                    "missing_recommended_fields": set()
-                })
-                template["files_detected"] += 1
-                template["metadata_candidates"].append(merged)
-                template["missing_required_fields"].update(missing_required)
-                template["missing_recommended_fields"].update(missing_recommended)
-
+        self.metadata_spinner.set_status("complete")
+        self.metadata_spinner.setAccessibleName("Metadata scan complete")
+        self.metadata_stage.setText("Complete")
         self.metadata_scan_summary = summary
         self.research_workspace.accept_inventory(root, inventory, summary, scan_errors, research_headers)
         self.manifest_workspace.update_inventory(root, observed_rows(r["relative_path"] for r in summary["scans"]), not scan_errors)

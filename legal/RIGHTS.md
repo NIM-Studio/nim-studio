@@ -1,6 +1,6 @@
 # NIM Studio Licensing and Rights Notice
 
-**Release version:** 0.1.1-beta  
+**Release version:** 0.2.2-beta  
 **Original creator, lead developer and maintainer:** Sara Monteiro  
 **Software licence:** GNU General Public License v3.0 (GPL-3.0-only)
 
