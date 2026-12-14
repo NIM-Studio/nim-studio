@@ -40,3 +40,22 @@ selections. Review the manifest before moving files. Quarantine rechecks the
 source and reference content, audit root and file availability after confirmation.
 The scan is local-only; platform-specific cloud-placeholder detection is not a
 guarantee against hydration. Use locally available directories.
+
+## Interface workspace
+
+The audit path and common detection methods stay visible. Open **Audit settings**
+for scan scope, hashing and evidence notes, safety controls and file owners.
+Open **Audit guidance** for targeted-path and BIDS stewardship recommendations.
+The six summary cards distinguish exact groups, redundant copies and potential
+matches, and scan progress includes elapsed time and a diagnostic log.
+
+The default **Duplicate groups** results tab lists evidence groups with expandable
+file paths, retained references, verified copies and review-only matches. The
+**File comparison** tab preserves the detailed pair view. Search, evidence,
+extension, owner, size/date and sorting controls affect the visible evidence,
+not the underlying audit metrics. Savings in a filtered group describe the
+visible verified candidates. Use **Expand results** to move the same live
+workspace into a resizable window. The selected files and filter state are
+preserved when returning to the audit. Clear selection clears hidden selections
+as well. The quarantine execution button is disabled in search-only mode; preview
+and manifest export remain available.

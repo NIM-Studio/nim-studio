@@ -272,6 +272,11 @@ class NIMStudio(
         self.schedule_preview()
 
     def closeEvent(self, event):
+        duplicate_worker = getattr(self, "dup_worker", None)
+        if duplicate_worker is not None and duplicate_worker.isRunning():
+            duplicate_worker.requestInterruption()
+            event.ignore()
+            return
         # Never destroy a Qt worker while its local scan is still running.
         worker = getattr(self, "dm_worker", None)
         if worker is not None and worker.isRunning():

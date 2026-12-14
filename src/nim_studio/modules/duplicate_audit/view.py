@@ -382,11 +382,11 @@ class DuplicateViewMixin:
         for button in (self.dup_scan_button, self.dup_cancel_button):
             top_action_layout.addWidget(button)
         top_action_layout.addStretch()
+        top_action_layout.addWidget(self.dup_spinner)
         top_action_layout.addWidget(self.dup_elapsed)
         dashboard_layout.addLayout(top_action_layout)
         scan_progress_row = QHBoxLayout()
         scan_progress_row.setSpacing(6)
-        scan_progress_row.addWidget(self.dup_spinner)
         scan_progress_row.addWidget(self.dup_progress_stage, 1)
         scan_progress_row.addWidget(self.dup_progress_value)
         dashboard_layout.addLayout(scan_progress_row)
