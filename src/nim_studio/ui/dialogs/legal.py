@@ -134,7 +134,7 @@ class LegalDialogsMixin:
             (
                 "NIM Studio\n"
                 "Neuro Informatics Management Studio\n\n"
-                "Version: 0.1.1-beta\n"
+                f"Version: {APP_VERSION}\n"
                 "Author: Sara Monteiro\n\n"
                 "© 2026 Sara Monteiro\n"
                 "License: GNU General Public License v3 (GPL-3.0-only)\n\n"

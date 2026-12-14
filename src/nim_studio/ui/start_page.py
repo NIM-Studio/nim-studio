@@ -1,7 +1,8 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import QCheckBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget, Qt
+from nim_studio.core.compat import QCheckBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget, Qt
 
 from nim_studio.core.constants import APP_VERSION
+from nim_studio.ui.workspace_hub import WorkspaceHub
 
 
 class StartPageMixin:
@@ -39,11 +40,6 @@ class StartPageMixin:
         intro.setWordWrap(True)
         intro.setObjectName("HintLabel")
 
-        structure_box = QGroupBox("Database structure modules")
-        structure_layout = QVBoxLayout()
-        structure_layout.setContentsMargins(18, 12, 18, 18)
-        structure_layout.setSpacing(10)
-
         self.enable_project_builder = QCheckBox(
             "Research project directory structure: admin, governance, code, analyses, workspaces, and data structure"
         )
@@ -57,11 +53,6 @@ class StartPageMixin:
             "Metadata builder: BIDS dataset metadata, and BIDS aligned dataset documentation automation"
         )
 
-        governance_box = QGroupBox("Governance modules")
-        governance_layout = QVBoxLayout()
-        governance_layout.setContentsMargins(18, 12, 18, 18)
-        governance_layout.setSpacing(10)
-
         self.enable_data_management = QCheckBox(
             "Data Management Dashboard: FAIR assessment, dataset health, and data-flow dashboard"
         )
@@ -69,37 +60,48 @@ class StartPageMixin:
             "Duplicate Audit: scan directories for duplicates and quaranteen files with documentation"
         )
 
-        for cb in [
-            self.enable_project_builder,
-            self.enable_study_builder,
-            self.enable_bids_transformer,
-            self.enable_metadata_builder
-        ]:
+        modules = [
+            ("Research project builder", "Create project architecture", "folder", self.enable_project_builder),
+            ("BIDS dataset builder", "Design cohorts and modalities", "database", self.enable_study_builder),
+            ("BIDS transformer", "Map and organize source data", "transform", self.enable_bids_transformer),
+            ("Metadata builder", "Extract and curate metadata", "document", self.enable_metadata_builder),
+            ("Duplicate audit", "Find and review redundant files", "fingerprint", self.enable_duplicate_audit),
+            ("Data management", "Assess research data governance", "shield", self.enable_data_management),
+        ]
+        for _, _, _, cb in modules:
+            cb.setParent(self.start_tab)
+            cb.hide()
             cb.setChecked(False)
-            cb.setMinimumHeight(28)
             cb.stateChanged.connect(self.update_tab_visibility)
-            structure_layout.addWidget(cb)
 
-        for cb in [
-            self.enable_data_management,
-            self.enable_duplicate_audit
-        ]:
-            cb.setChecked(False)
-            cb.setMinimumHeight(28)
-            cb.stateChanged.connect(self.update_tab_visibility)
-            governance_layout.addWidget(cb)
-
-        structure_box.setLayout(structure_layout)
-        governance_box.setLayout(governance_layout)
-
-        notes = QLabel(     ) # fill for notes below module selection
-        notes.setWordWrap(True)
-        notes.setObjectName("HintLabel")
-
+        heading = QLabel("Research workspace")
+        heading.setObjectName("PageTitle")
+        layout.addWidget(heading)
+        instruction = QLabel("Select the modules you need. Enabled modules appear in the sidebar.")
+        instruction.setObjectName("HintLabel")
+        layout.addWidget(instruction)
+        self.workspace_hub = WorkspaceHub(self, modules)
+        layout.addWidget(self.workspace_hub)
+        actions = QHBoxLayout()
+        count = QLabel()
+        toggle_all = QPushButton()
+        def refresh_selection():
+            n = sum(cb.isChecked() for _, _, _, cb in modules)
+            count.setText(f"{n} of 6 modules enabled")
+            toggle_all.setText("Disable all modules" if n == 6 else "Enable all modules")
+        def select_all():
+            enabled = not all(cb.isChecked() for _, _, _, cb in modules)
+            for _, _, _, cb in modules:
+                cb.setChecked(enabled)
+        for _, _, _, cb in modules:
+            cb.toggled.connect(refresh_selection)
+        toggle_all.clicked.connect(select_all)
+        refresh_selection()
+        actions.addWidget(count)
+        actions.addStretch()
+        actions.addWidget(toggle_all)
+        layout.addLayout(actions)
         layout.addWidget(intro)
-        layout.addWidget(structure_box)
-        layout.addWidget(governance_box)
-        layout.addWidget(notes)
 
         layout.addStretch(1)
 

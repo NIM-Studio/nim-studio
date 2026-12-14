@@ -1,6 +1,6 @@
 # NIM Studio Beta Release Policy
 
-**Proposed software version:** 0.1.1-beta  
+**Proposed software version:** 0.2.2-beta  
 **Maintainer:** Sara Monteiro
 
 ## Purpose and status

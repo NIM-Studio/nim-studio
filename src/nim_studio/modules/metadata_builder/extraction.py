@@ -188,7 +188,8 @@ class MetadataExtractionMixin:
         for candidate in candidates:
             if candidate.exists() and candidate.is_file():
                 try:
-                    return json.loads(candidate.read_text(encoding="utf-8"))
+                    value = json.loads(candidate.read_text(encoding="utf-8"))
+                    return value if isinstance(value, dict) else {}
                 except Exception:
                     return {}
         return {}

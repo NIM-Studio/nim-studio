@@ -7,7 +7,22 @@ def identity(name):
     tokens = name.split("_")
     return tokens[-1], frozenset(t for t in tokens[:-1] if "-" in t)
 
-def inherited_metadata(root, path):
+def sidecar_index(folder):
+    """Index one directory; callers may cache this for one scan only."""
+    entries = []
+    for candidate in sorted(folder.glob("*.json")):
+        if candidate.is_symlink():
+            continue
+        try:
+            value = read_json(candidate)
+        except (OSError, ValueError):
+            continue
+        suffix, tokens = identity(candidate.name)
+        entries.append((suffix, tokens, value))
+    return entries
+
+
+def inherited_metadata(root, path, cache=None):
     root, path = Path(root), Path(path)
     if path.suffix.lower() == ".json":
         return {}
@@ -24,17 +39,15 @@ def inherited_metadata(root, path):
     result = {}
     for folder in dirs:
         groups = {}
-        for candidate in sorted(folder.glob("*.json")):
-            if candidate.is_symlink():
-                continue
-            other_suffix, other_tokens = identity(candidate.name)
-            if other_suffix != suffix or not other_tokens.issubset(tokens):
-                continue
-            try:
-                value = read_json(candidate)
-            except (OSError, ValueError):
-                continue
-            groups.setdefault(len(other_tokens), []).append(value)
+        if cache is None:
+            entries = sidecar_index(folder)
+        else:
+            if folder not in cache:
+                cache[folder] = sidecar_index(folder)
+            entries = cache[folder]
+        for other_suffix, other_tokens, value in entries:
+            if other_suffix == suffix and other_tokens.issubset(tokens):
+                groups.setdefault(len(other_tokens), []).append(value)
         # Within a level, exclude conflicting same-specificity values rather
         # than choosing an arbitrary sidecar. More-specific data can resolve it.
         for specificity in sorted(groups):
