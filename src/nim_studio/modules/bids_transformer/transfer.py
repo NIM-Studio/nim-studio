@@ -2,11 +2,17 @@
 from nim_studio.core.compat import Counter, Path, QFileDialog, QMessageBox, blake3, datetime, hashlib, json, uuid
 from nim_studio.core.constants import APP_NAME, APP_VERSION
 from nim_studio.services.transformer_plan import plan_safety, within
+from nim_studio.services.direct_transform import DIRECT_MODE
+from nim_studio.services.dataset_intelligence import route_blocker, preserved_source_path
 from nim_studio.standards.bids_registry import BIDS_ROOT_SUPPORT_STRUCTURES
 
 
 class TransformerTransferMixin:
     def check_transformer_destination_architecture(self, show_popup=True):
+        if getattr(self, "transform_plan_stale", False):
+            if show_popup:
+                QMessageBox.warning(self, "Reassess source", "The source or destination changed. Assess the dataset again.")
+            return
         output_text = self.transform_output.text().strip()
 
         if not output_text:
@@ -185,6 +191,18 @@ class TransformerTransferMixin:
                 )
 
     def create_transformer_missing_architecture(self):
+        if self.transformer_direct_mode():
+            # Do not create placeholders inside the original dataset before
+            # the direct transaction. Its worker creates only needed parents.
+            QMessageBox.information(self, "Direct transformation", "Parent folders are created during the reviewed direct move. Missing BIDS metadata can be completed in Metadata Builder after transformation. No source files have been modified.")
+            return
+        if getattr(self, "transform_plan_stale", False):
+            QMessageBox.warning(self, "Reassess source", "Assess the selected dataset before creating paths.")
+            return
+        info = getattr(self, "transform_architecture_info", {})
+        if info.get("unknown") or info.get("collisions"):
+            QMessageBox.warning(self, "Resolve proposed paths", "Resolve included unknown identities/types and destination collisions before creating directories.")
+            return
         if not hasattr(self, "transform_missing_architecture") or not self.transform_missing_architecture:
             self.check_transformer_destination_architecture(show_popup=False)
 
@@ -243,10 +261,15 @@ class TransformerTransferMixin:
         QMessageBox.information(self, "Architecture created", f"Created or verified {len(created)} destination components.")
 
     def run_transformer_dry_run(self):
+        if getattr(self, "_transform_busy", False):
+            return
         if self.transform_model.rowCount() == 0:
             QMessageBox.warning(self, "No transfer plan", "Run a source scan before dry-run.")
             return
 
+        if self.transformer_direct_mode():
+            self.run_direct_transformer_dry_run()
+            return
         self.check_transformer_destination_architecture(show_popup=False)
 
         issues = self.get_transformer_blocking_issues()
@@ -282,14 +305,154 @@ class TransformerTransferMixin:
 
         self.update_transform_execute_state()
 
+    def direct_transformer_rows(self):
+        return [{"included": r[0].strip().lower() == "yes", "source": r[4], "target": r[13]}
+                for r in self.transformer_rows()]
+
+    def run_direct_transformer_dry_run(self):
+        self.transform_direct_plan = None
+        self.transform_dry_run_done = False
+        self.update_transform_execute_state()
+        issues = self.get_transformer_blocking_issues()
+        if issues:
+            self.transform_dry_run_label.setText("Dry-run status: review required")
+            QMessageBox.warning(self, "Dry-run review required", "\n".join(issues[:12]))
+            return
+        from nim_studio.modules.bids_transformer.direct_worker import DirectTransformerWorker
+        worker = DirectTransformerWorker(rows=self.direct_transformer_rows(), root=self.transformer_roots()[0], parent=self)
+        self._transform_busy = True
+        self._transform_cancel_requested = False
+        self.transformer_tab.setEnabled(False)
+        self.processing_status.update_stage("Checking direct transformation paths…")
+        self._transform_scan_worker = worker
+        worker.progress.connect(self.transformer_scan_progress)
+        worker.finished.connect(self.finish_direct_transformer_dry_run)
+        worker.start()
+
+    def finish_direct_transformer_dry_run(self):
+        worker = self._transform_scan_worker
+        self._transform_scan_worker = None
+        result, error = worker.result, worker.error
+        worker.deleteLater()
+        if self._transform_cancel_requested or error or result is None:
+            self.transform_dry_run_done = False
+            self.transform_dry_run_label.setText("Dry-run status: not passed")
+            self.finish_transformer_operation("Dry-run cancelled" if self._transform_cancel_requested else "Dry-run review required")
+            if error and not self._transform_cancel_requested:
+                QMessageBox.warning(self, "Direct dry-run blocked", error)
+            return
+        self.transform_direct_plan = result
+        self.transform_dry_run_done = True
+        self.transform_dry_run_label.setText("Dry-run status: passed — direct transformation")
+        self.finish_transformer_operation("Direct dry-run passed", success=True)
+        unchanged = sum(e["unchanged"] for e in result["entries"])
+        QMessageBox.information(self, "Direct dry-run passed",
+            f"Planned moves: {len(result['entries'])-unchanged:,}\n"
+            f"Already correctly located: {unchanged:,}\n"
+            f"Excluded and retained in original location: {len(result['skipped']):,}\n\n"
+            "No files or directories were written." +
+            ("" if self.transformer_uses_tutorial_data() else " Backup confirmation is required before execution."))
+
+    def start_direct_transformer_execution(self):
+        if not self.transformer_backup_confirmed():
+            QMessageBox.warning(self, "Backup confirmation required", "Confirm an independent backup before modifying the original dataset.")
+            return
+        plan = self.transform_direct_plan
+        if not plan:
+            QMessageBox.warning(self, "Dry-run required", "Perform the direct-transformation dry-run again.")
+            return
+        # Freeze the exact reviewed mapping; any edit must invalidate the dry-run.
+        rows = self.direct_transformer_rows()
+        included = [(r["source"], r["target"]) for r in rows if r["included"]]
+        expected = [(e["source"], e["target"]) for e in plan["entries"]]
+        if [(str(Path(s)), str(Path(t))) for s,t in included] != [(str(Path(s)), str(Path(t))) for s,t in expected]:
+            self.invalidate_transformer_plan()
+            QMessageBox.warning(self, "Mapping changed", "Repeat the dry-run before applying.")
+            return
+        for name in ("dm_worker", "dup_worker", "metadata_worker", "_tutorial_worker"):
+            active = getattr(self, name, None)
+            if active is not None and active.isRunning():
+                QMessageBox.warning(self, "Other activity", "Wait for other data processing to finish before modifying the dataset.")
+                return
+        answer = QMessageBox.question(self, "Apply direct transformation?",
+            f"This will move and rename files inside:\n{plan['root']}\n\n"
+            "The original layout will change. Existing targets are never overwritten. "
+            "Excluded files are retained unchanged; actual format conversion is not performed. "
+            "A recovery journal will be written before any move. Continue?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        from nim_studio.modules.bids_transformer.direct_worker import DirectTransformerWorker
+        worker = DirectTransformerWorker(plan=plan, verify=self.transform_verify_direct.isChecked(), parent=self)
+        self._transform_busy = True
+        self._transform_cancel_requested = False
+        self.transformer_tab.setEnabled(False)
+        self._direct_ui_state = (self.tabs.isEnabled(), self.module_sidebar.isEnabled(), self.dm_refresh_timer.isActive())
+        self.tabs.setEnabled(False)
+        self.module_sidebar.setEnabled(False)
+        self.dm_refresh_timer.stop()
+        self.processing_status.update_stage("Preparing direct transformation…")
+        self._transform_scan_worker = worker
+        worker.progress.connect(self.transformer_scan_progress)
+        worker.finished.connect(self.finish_direct_transformer_execution)
+        worker.start()
+
+    def finish_direct_transformer_execution(self):
+        worker = self._transform_scan_worker
+        self._transform_scan_worker = None
+        result, error = worker.result, worker.error
+        worker.deleteLater()
+        tab_state, sidebar_state, timer_active = self._direct_ui_state
+        self.tabs.setEnabled(tab_state)
+        self.module_sidebar.setEnabled(sidebar_state)
+        if timer_active:
+            self.dm_refresh_timer.start()
+        self.transform_plan_stale = True
+        self.invalidate_transformer_plan()
+        self.reset_transformer_backup()
+        self.transform_validator_results.clear()
+        self.refresh_transformer_external_status()
+        if error or result is None:
+            self.finish_transformer_operation("Direct transformation blocked or interrupted")
+            QMessageBox.warning(self, "Direct transformation", (error or "No result was returned.") +
+                "\nReassess the dataset and inspect any recovery journal before retrying.")
+            return
+        status = result["status"]
+        success = status == "completed" and not result.get("journal_warning")
+        self.finish_transformer_operation("Direct transformation " + status, success=success)
+        self.transform_quality_label.setText("Dataset changed or execution ended — reassess before applying another plan.")
+        message = (f"Status: {status}\nMoved: {result['moved']:,}\n"
+                   f"Already correctly located: {result['unchanged']:,}\n"
+                   f"Excluded and retained: {result['skipped']:,}\n"
+                   f"Rolled back: {result['rolled_back']:,}\n"
+                   f"Recovery journal: {result['manifest'] or 'not written'}\n\n"
+                   "Output has not been validated. Reassess the actual dataset.")
+        if result.get("error"):
+            message += "\n\n" + result["error"]
+        if result.get("rollback_errors"):
+            message += "\n\nManual recovery required:\n" + "\n".join(result["rollback_errors"][:10])
+        if result.get("journal_warning"):
+            message += "\n\nJournal write warning: " + result["journal_warning"]
+        (QMessageBox.information if success else QMessageBox.warning)(self, "Direct transformation", message)
+
     def get_transformer_blocking_issues(self):
+        if getattr(self, "transform_plan_stale", False):
+            return ["The source or destination changed. Assess the dataset again."]
         issues = []
 
         output = self.transform_output.text().strip()
         if not output:
             return ["Select a destination root."]
         roots = self.transformer_roots()
-        if not roots or any(within(output, r) or within(r, output) for r in roots):
+        direct = self.transformer_direct_mode()
+        if direct:
+            if len(roots) != 1 or Path(output).resolve() != roots[0] or Path(self.transform_source.text()).expanduser().absolute() != roots[0]:
+                issues.append("Direct mode requires exactly one source root and the same destination root.")
+            if getattr(self, "_transform_partial_errors", []):
+                issues.append("Source inventory was incomplete; resolve read errors before direct transformation.")
+            if getattr(self, "_transform_from_import", False) or self.transform_mode.currentText() != "Auto detect all":
+                issues.append("Direct mode requires a fresh full-dataset assessment (Auto detect all) to check recording companions.")
+        elif not roots or any(within(output, r) or within(r, output) for r in roots):
             issues.append("Destination must be separate from source locations.")
         plan_rows = []
         for row in range(self.transform_model.rowCount()):
@@ -299,12 +462,26 @@ class TransformerTransferMixin:
                 target = str(Path(target).parent / Path(source).name)
             plan_rows.append({"included": self.transform_model.item(row, 0).text().strip().lower() == "yes",
                               "source": source, "target": target})
-        issues.extend(plan_safety(plan_rows, output, roots))
+        if not direct:
+            issues.extend(plan_safety(plan_rows, output, roots))
+        # Direct paths are checked in the worker by prepare_direct_plan.
 
         for row in range(self.transform_model.rowCount()):
             include = self.transform_model.item(row, 0).text().strip().lower()
             if include != "yes":
                 continue
+
+            row_values = [self.transform_model.item(row, col).text() for col in range(self.transform_model.columnCount())]
+            problem = route_blocker(row_values)
+            if problem:
+                issues.append(f"Included row {row + 1}: {problem}")
+            if row_values[5] == "sourcedata/vendor":
+                try:
+                    expected = preserved_source_path(output, row_values[4], roots)
+                    if Path(row_values[13]).resolve() != expected.resolve():
+                        issues.append(f"Included row {row + 1}: sourcedata rule must preserve the original hierarchy.")
+                except (ValueError, OSError):
+                    issues.append(f"Included row {row + 1}: source path is not inside a selected source root.")
 
             confidence = int(self.transform_model.item(row, 1).text().strip() or 0)
             status = self.transform_model.item(row, 2).text().strip().lower()
@@ -328,6 +505,14 @@ class TransformerTransferMixin:
             if status == "review":
                 issues.append(f"Included row {row + 1} still requires review.")
             modality = self.transform_model.item(row, 5).text().strip().lower()
+            if modality in {"", "unknown"}:
+                issues.append(f"Included row {row + 1} has unknown datatype.")
+            if modality == "eeg" and ext == ".fif":
+                issues.append(f"Included row {row + 1}: FIFF is not a raw BIDS-EEG recording format; route as sourcedata or convert separately.")
+            if modality == "eeg" and suffix == "eeg" and not self.transform_model.item(row, 8).text().strip():
+                issues.append(f"Included EEG row {row + 1} requires a task label.")
+            if modality == "phenotype" and self.transform_model.item(row, 11).text().strip().lower() not in {".tsv", ".tsv.gz", ".json"}:
+                issues.append(f"Included row {row + 1}: phenotype table needs explicit conversion or sourcedata routing.")
             if modality not in {"dataset", "metadata", "phenotype", "sourcedata/vendor"} and subject in ["", "unknown"]:
                 issues.append(f"Included row {row + 1} has unknown subject.")
             if suffix in ["", "unknown"]:
@@ -395,6 +580,8 @@ class TransformerTransferMixin:
         }
 
     def execute_transformer_transfer_plan(self):
+        if getattr(self, "_transform_busy", False):
+            return
         if self.transform_model.rowCount() == 0:
             QMessageBox.warning(self, "No transfer plan", "Run a source scan before executing a transfer plan.")
             return
@@ -412,6 +599,9 @@ class TransformerTransferMixin:
         if mode == "Dry-run only":
             QMessageBox.information(self, "Dry-run mode", "Use the Dry-run transfer button for dry-run mode.")
             return
+        if mode in {DIRECT_MODE, "Move and rename"} and not self.transformer_backup_confirmed():
+            QMessageBox.warning(self, "Backup confirmation required", "Confirm an independent backup before modifying the source.")
+            return
 
         issues = self.get_transformer_blocking_issues()
         if issues:
@@ -422,15 +612,24 @@ class TransformerTransferMixin:
             )
             return
 
+        if mode == DIRECT_MODE:
+            self.start_direct_transformer_execution()
+            return
+
         disclaimer = QMessageBox(self)
-        disclaimer.setWindowTitle("Confirm transfer safety")
-        disclaimer.setIcon(QMessageBox.Warning)
-        disclaimer.setText("Before proceeding, confirm that you have an untouched backup copy of the original source folder.")
-        disclaimer.setInformativeText(
-            "NIM Studio will execute the reviewed transfer plan according to the selected mode. "
-            "Automated detection and renaming may be imperfect for heterogeneous source exports. "
-            "Validate the output dataset before analysis or sharing."
-        )
+        if self.transformer_uses_tutorial_data():
+            disclaimer.setWindowTitle("Apply tutorial mapping")
+            disclaimer.setIcon(QMessageBox.Question)
+            disclaimer.setText("Apply the reviewed mapping to the disposable tutorial workspace?")
+        else:
+            disclaimer.setWindowTitle("Confirm transfer safety")
+            disclaimer.setIcon(QMessageBox.Warning)
+            disclaimer.setText("Before proceeding, confirm that you have an untouched backup copy of the original source folder.")
+            disclaimer.setInformativeText(
+                "NIM Studio will execute the reviewed transfer plan according to the selected mode. "
+                "Automated detection and renaming may be imperfect for heterogeneous source exports. "
+                "Validate the output dataset before analysis or sharing."
+            )
         proceed_button = disclaimer.addButton("Proceed", QMessageBox.AcceptRole)
         disclaimer.addButton("Cancel", QMessageBox.RejectRole)
         disclaimer.exec()
@@ -566,7 +765,8 @@ class TransformerTransferMixin:
         dialog.setWindowTitle("Confirm move operation")
         dialog.setIcon(QMessageBox.Warning)
         dialog.setText("Move and rename modifies the original source folder.")
-        dialog.setInformativeText("This mode is risky. Cancel unless you have a verified backup. Type MOVE in the next prompt to continue.")
+        dialog.setInformativeText("Type MOVE in the next prompt to continue." if self.transformer_uses_tutorial_data() else
+            "This mode is risky. Cancel unless you have a verified backup. Type MOVE in the next prompt to continue.")
         proceed_button = dialog.addButton("Continue", QMessageBox.AcceptRole)
         dialog.addButton("Cancel", QMessageBox.RejectRole)
         dialog.exec()

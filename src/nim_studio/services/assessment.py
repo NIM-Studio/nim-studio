@@ -24,7 +24,7 @@ PRIVATE_KEYS = {"patientname", "patientid", "patientbirthdate", "patientaddress"
                 "institutionaddress", "referringphysicianname", "patienttelephone",
                 "firstname", "lastname", "fullname", "dateofbirth", "email", "phone", "address"}
 KEY_NORMALIZE = re.compile(r"[^a-z0-9]")
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 MAX_METADATA = 2 * 1024 * 1024
 MAX_FINDINGS = 20000
 
@@ -171,7 +171,7 @@ def local_fair(description, files, validator):
     criteria = {
         "F": [("Dataset description present", state(bool(description))),
               ("Persistent identifier documented", state(bool(description.get("DatasetDOI")))),
-              ("PID resolvability / indexing", "not_assessed")],
+              ("Persistent identifier resolvability / indexing", "not_assessed")],
         "A": [("Access conditions and authentication", "not_assessed"),
               ("Metadata persistence and protocol", "not_assessed")],
         "I": [("BIDS reference validation", state(validator["status"] == "no_errors_reported")
@@ -183,7 +183,7 @@ def local_fair(description, files, validator):
               ("Rich metadata / disciplinary completeness", "not_assessed")],
     }
     return {k: {"criteria": [{"name": name, "status": s} for name, s in v],
-                "satisfaction": ratio(sum(s == "satisfied" for _, s in v), len(v)),
+                "satisfaction": ratio(sum(s == "satisfied" for _, s in v), sum(s != "not_assessed" for _, s in v)),
                 "assessment_coverage": ratio(sum(s != "not_assessed" for _, s in v), len(v))}
             for k, v in criteria.items()}
 
@@ -207,8 +207,8 @@ def assess_dataset(root, manifest=None, validator_executable=None, validate=True
     if not root.is_dir():
         raise ValueError("Select an existing directory.")
     errors, findings = [], []
-    files, observed, screened_paths = set(), set(), set()
-    bytes_total = scanned_metadata = eligible_metadata = 0
+    files, observed = set(), set()
+    bytes_total = 0
     stages = Counter()
     description = {}
     for path, info in walk_files(root, errors):
@@ -231,36 +231,23 @@ def assess_dataset(root, manifest=None, validator_executable=None, validate=True
         entity = entities(rel)
         if entity:
             observed.add(entity)
-        if path.suffix.lower() in {".json", ".tsv", ".csv", ".dcm", ".ima"}:
-            eligible_metadata += 1
+        if rel == "dataset_description.json":
             try:
-                flagged = False
-                if path.suffix.lower() == ".json":
-                    value = read_json(path)
-                    flagged = private_fields(value)
-                    if rel == "dataset_description.json":
-                        description = value
-                elif path.suffix.lower() in {".tsv", ".csv"}:
-                    if info.st_size > MAX_METADATA:
-                        continue
-                    with path.open(encoding="utf-8-sig", newline="") as f:
-                        header = next(csv.reader(f, delimiter="\t" if path.suffix.lower() == ".tsv" else ","), [])
-                    flagged = any(KEY_NORMALIZE.sub("", x.lower()) in PRIVATE_KEYS for x in header)
-                else:
-                    import pydicom
-                    ds = pydicom.dcmread(path, stop_before_pixels=True, specific_tags=["PatientName", "PatientID", "PatientBirthDate", "PatientAddress"])
-                    flagged = any(str(ds.get(k, "")).strip() for k in ("PatientName", "PatientID", "PatientBirthDate", "PatientAddress"))
-                scanned_metadata += 1
-                screened_paths.add(rel)
-                if flagged:
-                    findings.append(finding("GDPR", "GDPR-01", "warning", rel,
-                                            "Potential identifier field detected (value not retained).",
-                                            "Review with an authorized data steward."))
-            except (OSError, ValueError, ImportError, RecursionError):
-                continue
-            except Exception:
-                # Parser failures must not be counted as successfully screened.
-                continue
+                description = read_json(path)
+            except (OSError, ValueError, RecursionError):
+                pass
+    # Candidate inventory is separate from standardized/confirmed coverage.
+    # Do not score inferred paths as validated data or use them to resolve official findings.
+    inferred_tuples = set()
+    candidate_incomplete = False
+    if any(not entities(rel) and rel.lower().endswith((".nii", ".nii.gz", ".edf", ".bdf", ".vhdr", ".eeg", ".set", ".fif", ".dcm", ".ima", ".mat", ".snirf", ".nwb")) for rel in files):
+        try:
+            from nim_studio.services.shared_inventory import proposals, candidate_tuples
+            inferred_rows, inference_errors = proposals(root, walk_files)
+            inferred_tuples = candidate_tuples({p:r for p,r in inferred_rows.items() if not entities(p)}) - observed
+            candidate_incomplete = bool(inference_errors)
+        except Exception:
+            candidate_incomplete = True
     validator = run_bids_validator(root, validator_executable) if validate else {
         "status": "not_run", "complete": False, "version": None, "issues": [], "detail": "Reference validation not requested."}
     error_paths = set()
@@ -280,10 +267,6 @@ def assess_dataset(root, manifest=None, validator_executable=None, validate=True
     if not validator["complete"]:
         findings.append(finding("BIDS", "BIDS-01", "review", "", validator["detail"],
                                 "Run reference validation with a supported local validator."))
-    for name in ("Lawful basis and special-category conditions", "Retention and minimization policy",
-                 "Access control and security", "DPIA applicability and research safeguards"):
-        findings.append(finding("GDPR", "GDPR-03", "review", "", name + " not assessed.",
-                                "Review applicable evidence with the controller/DPO."))
     expected = manifest_keys(manifest) if manifest else None
     if expected is not None:
         for sub, ses, datatype in sorted(expected - observed):
@@ -320,13 +303,15 @@ def assess_dataset(root, manifest=None, validator_executable=None, validate=True
                           "participants": len({x[0] for x in observed}),
                           "sessions": len({(x[0], x[1]) for x in observed if x[1]}),
                           "datatypes": sorted({x[2] for x in observed}), "observed_tuples": len(observed),
-                          "incomplete": bool(errors), "stage_counts": dict(stages)},
+                          "incomplete": bool(errors), "stage_counts": dict(stages),
+                          "candidate_participants": len({s for s, _, _ in inferred_tuples}),
+                          "candidate_sessions": len({(s, v) for s,v,_ in inferred_tuples if v}),
+                          "candidate_datatypes": sorted({d for _,_,d in inferred_tuples}),
+                          "candidate_tuples": len(inferred_tuples), "candidate_incomplete": candidate_incomplete},
             "observed": sorted(observed), "validator": validator, "fair": fair,
-            "gdpr": {"screening_coverage": ratio(scanned_metadata, eligible_metadata),
-                     "status": "review_required"},
             "quality": {"expected_datatype_coverage": ratio(len(expected & observed), len(expected)) if expected is not None and not errors else ratio(0, 0),
                         "unexpected_tuples": len(observed - expected) if expected is not None else None},
-            "findings": findings, "truncated": truncated, "paths": files, "screened_paths": screened_paths}
+            "findings": findings, "truncated": truncated, "paths": files}
 
 
 def compare_snapshots(previous, current):
@@ -348,10 +333,6 @@ def compare_snapshots(previous, current):
                         previous["validator"].get("declared_bids_version") == current["validator"].get("declared_bids_version") and
                         bool(current["validator"]["version"]) and
                         (not f["location"] or f["location"] in current["paths"]))
-        # A privacy flag is only a screening finding, not a confirmed violation.
-        # A disappeared flag counts as rechecked only when that same file was successfully screened again.
-        if f["framework"] == "GDPR" and f["rule"] == "GDPR-01":
-            verified = f["location"] in current["screened_paths"]
         if f["framework"] == "FAIR":
             verified = any(c["id"] == f["rule"] and c["status"] == "satisfied"
                            for group in current["fair"].values() for c in group["criteria"])

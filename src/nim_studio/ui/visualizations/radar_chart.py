@@ -3,6 +3,54 @@ from nim_studio.core.compat import QBrush, QColor, QPainter, QPen, QPixmap, QPoi
 
 
 class RadarChartMixin:
+    def dm_make_evidence_radar(self, title, values):
+        """Four fully named axes; unassessed evidence is never plotted as zero."""
+        from nim_studio.ui.styles.theme import THEMES
+        t = THEMES[self.theme_mode]
+        width, height = 320, 250
+        pixmap = QPixmap(width, height)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        center, radius = QPointF(160, 125), 53
+        keys = ("F", "A", "I", "R")
+        def point(i, fraction):
+            angle = -math.pi / 2 + i * math.pi / 2
+            return QPointF(center.x() + radius * fraction * math.cos(angle),
+                           center.y() + radius * fraction * math.sin(angle))
+        painter.setPen(QPen(QColor(t["line"]), 1))
+        for level in (.25, .50, .75, 1):
+            painter.drawPolygon(QPolygonF([point(i, level) for i in range(4)]))
+        for i in range(4):
+            painter.drawLine(center, point(i, 1))
+        pts = [None if values.get(k) is None else point(i, max(0, min(100, values[k])) / 100) for i,k in enumerate(keys)]
+        ink = QColor(t["accent"])
+        painter.setPen(QPen(ink, 2))
+        if all(pt is not None for pt in pts):
+            fill = QColor(ink); fill.setAlpha(50)
+            painter.setBrush(QBrush(fill)); painter.drawPolygon(QPolygonF(pts))
+        else:
+            for i in range(4):
+                j = (i + 1) % 4
+                if pts[i] is not None and pts[j] is not None:
+                    painter.drawLine(pts[i], pts[j])
+        painter.setBrush(QBrush(ink))
+        for pt in pts:
+            if pt is not None: painter.drawEllipse(pt, 3.0, 3.0)
+        painter.setPen(QPen(QColor(t["text"]), 1))
+        painter.drawText(0, 0, width, 30, Qt.AlignCenter | Qt.TextWordWrap, title)
+        positions = ((65, 30, 190, 39), (215, 101, 105, 48),
+                     (65, 180, 190, 40), (0, 101, 105, 48))
+        names = ("Findability", "Accessibility", "Interoperability", "Reusability")
+        for i, (x, y, w, h) in enumerate(positions):
+            value = values.get(keys[i])
+            painter.drawText(x, y, w, h, Qt.AlignCenter | Qt.TextWordWrap,
+                             names[i] + "\n" + ("Not assessed" if value is None else f"{value:g}%"))
+        painter.setPen(QPen(QColor(t["muted"]), 1))
+        painter.drawText(0, 224, width, 22, Qt.AlignCenter, "Scale: 0–100 percent")
+        painter.end()
+        return pixmap
+
     def dm_make_radar_pixmap(self, title, values):
         size = 180
         pixmap = QPixmap(size, size)

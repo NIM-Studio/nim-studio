@@ -1,5 +1,8 @@
 """Native manifest workspace. Independent of Nipoppy installation."""
 from pathlib import Path
+import csv
+import io
+from nim_studio.core.compat import QDialog
 
 try:
     from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QFrame
@@ -8,7 +11,7 @@ except ImportError:
     from PySide2.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QFrame
     from PySide2.QtCore import Qt
 from nim_studio.core.compat import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFileDialog, QMessageBox, QPixmap
-from nim_studio.services.manifest import COLUMNS, scan_manifest, load_manifest, reconcile, validate_manifest, serialize_manifest, nipoppy_study_root, default_manifest_destination
+from nim_studio.services.manifest import COLUMNS, NIPOPPY_COLUMNS, parse_types, scan_manifest, load_manifest, reconcile, validate_manifest, serialize_manifest, nipoppy_study_root, default_manifest_destination
 
 class ManifestWorkspace(QWidget):
     def __init__(self, owner):
@@ -94,11 +97,55 @@ class ManifestWorkspace(QWidget):
         link.setOpenExternalLinks(True)
         panel.addWidget(link)
         panel.addStretch(1)
+        preview_button = QPushButton("Preview Nipoppy manifest" if nipoppy else "Preview NIM manifest")
+        preview_button.clicked.connect(lambda checked=False: self.show_profile_preview(nipoppy))
+        panel.addWidget(preview_button)
         button = QPushButton(button_text)
         button.setObjectName("CreateButton")
         button.clicked.connect(lambda checked=False: self.save(nipoppy))
         panel.addWidget(button)
         return card, status
+
+    def show_profile_preview(self, nipoppy=False):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Nipoppy manifest preview" if nipoppy else "NIM manifest preview")
+        dialog.resize(900, 520)
+        layout = QVBoxLayout(dialog)
+        errors, warnings = self.issues()
+        if nipoppy and errors:
+            hint = QLabel("DRAFT · Export blocked: " + str(len(errors)) + " checks require review. "
+                          "Unknown or invalid expected datatypes are not treated as observed data. " + errors[0])
+            hint.setObjectName("WarningLabel")
+            hint.setToolTip("\n".join(errors + warnings))
+        else:
+            hint = QLabel("Read-only preview of the current draft. Nothing is written to disk.")
+        hint.setWordWrap(True); hint.setTextFormat(Qt.PlainText); layout.addWidget(hint)
+        columns = NIPOPPY_COLUMNS if nipoppy else COLUMNS
+        if nipoppy and errors:
+            # Preview even incomplete drafts. Do not call the guarded serializer or infer expectations.
+            data = []
+            for r in self.rows():
+                try:
+                    types = parse_types(r["expected_datatypes"])
+                    value = "[unknown]" if types is None else (repr(types) if types else "")
+                except (ValueError, SyntaxError, TypeError):
+                    value = "[invalid] " + r["expected_datatypes"]
+                data.append([r[k].strip() for k in columns[:3]] + [value])
+        else:
+            reader = csv.reader(io.StringIO(serialize_manifest(self.rows(), nipoppy)), delimiter="\t")
+            next(reader, None)
+            data = list(reader)
+        table = QTableWidget(len(data), len(columns), dialog)
+        table.setHorizontalHeaderLabels(list(columns))
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        for i, row in enumerate(data):
+            for j, value in enumerate(row):
+                cell = QTableWidgetItem(value)
+                cell.setFlags(cell.flags() & ~Qt.ItemIsEditable)
+                table.setItem(i, j, cell)
+        layout.addWidget(table, 1)
+        close = QPushButton("Close preview"); close.clicked.connect(dialog.accept); layout.addWidget(close)
+        dialog.exec()
 
     def rows(self):
         return [{k: self.table.item(i, j).text() if self.table.item(i, j) else ""
@@ -137,6 +184,10 @@ class ManifestWorkspace(QWidget):
         try:
             root = self.owner.get_metadata_scan_root()
             self.owner.metadata_scan_root.setText(str(root))
+            # Non-standard folders use the shared background inventory.
+            if root.is_dir() and not any(p.is_dir() for p in root.glob("sub-*")):
+                self.owner.scan_metadata_source()
+                return
             rows, errors = scan_manifest(root)
             self.update_inventory(root, rows, not errors)
             if errors:

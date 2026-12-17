@@ -4,12 +4,15 @@ from html import escape
 from pathlib import Path
 
 from nim_studio.ui.styles.theme import THEMES
+from nim_studio.modules.data_management.overview_actions import (
+    FRAMEWORKS, PRINCIPLES, wrap_overview, render_actions,
+)
 from nim_studio.ui.styles.components import page_heading, compact_row
 
 from nim_studio.core.compat import (
     QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
     QLineEdit, QMessageBox, QPushButton, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
-    QTimer, QPrinter, QTextDocument,
+    QTimer, QPrinter, QTextDocument, Qt, QScrollArea,
 )
 from nim_studio.modules.data_management.worker import AssessmentWorker
 from nim_studio.services.assessment import compare_snapshots, observed_manifest_rows
@@ -26,7 +29,7 @@ class DataManagementViewMixin:
         box = QGroupBox("Dataset and assessment scope")
         grid = QGridLayout(box)
         self.dm_root_path = QLineEdit()
-        self.dm_root_path.setPlaceholderText("Select a project or existing BIDS dataset root")
+        self.dm_root_path.setPlaceholderText("Select a project or existing dataset root")
         self.dm_browse_button = QPushButton("Browse")
         self.dm_browse_button.clicked.connect(self.browse_data_management_root)
         self.dm_manifest_path = QLineEdit()
@@ -37,7 +40,7 @@ class DataManagementViewMixin:
         self.dm_validator_path.setPlaceholderText("Optional local executable; defaults to bids-validator on PATH")
         validator_button = QPushButton("Select validator")
         validator_button.clicked.connect(lambda: self.dm_choose_file(self.dm_validator_path, "All files (*)"))
-        self.dm_validate = QCheckBox("Run local reference BIDS Validator")
+        self.dm_validate = QCheckBox("Run local Brain Imaging Data Structure validator")
         self.dm_validate.setChecked(True)
         self.dm_auto_refresh = QCheckBox("Auto-refresh every 60 seconds while this module is open")
         self.dm_scan_button = QPushButton("Refresh assessment")
@@ -59,8 +62,8 @@ class DataManagementViewMixin:
 
         self.dm_cards = {}
         cards = QHBoxLayout()
-        for name in ("BIDS", "GDPR", "FAIR", "Expected datatype coverage"):
-            card = QLabel(name + "\nNot assessed")
+        for name in ("BIDS", "FAIR", "Expected datatype coverage"):
+            card = QLabel(FRAMEWORKS.get(name, name) + "\nNot assessed")
             card.setWordWrap(True)
             card.setObjectName("ScoreCard")
             card.setMinimumHeight(65)
@@ -72,7 +75,36 @@ class DataManagementViewMixin:
         self.dm_overview = QTextEdit()
         self.dm_overview.setReadOnly(True)
         self.dm_overview.setPlainText("Select a dataset and refresh the assessment.")
-        self.dm_tabs.addTab(self.dm_overview, "Overview")
+        overview_page = QWidget()
+        overview_layout = QVBoxLayout(overview_page)
+        radar_box = QGroupBox("Research data evidence dashboard")
+        radar_layout = QVBoxLayout(radar_box)
+        chart_row = QHBoxLayout()
+        self.dm_evidence_radars = []
+        for heading in ("Satisfaction among assessed criteria", "Assessment coverage"):
+            chart = QLabel(heading + "\nNot assessed")
+            chart.setAlignment(Qt.AlignCenter)
+            chart.setFixedHeight(260)
+            chart.setMinimumWidth(320)
+            chart_row.addWidget(chart, 1)
+            self.dm_evidence_radars.append((heading, chart))
+        radar_layout.addLayout(chart_row)
+        radar_layout.setSpacing(10)
+        radar_hint = QLabel("Satisfaction is calculated only among assessed criteria; coverage shows the proportion assessed. "
+                            "No assessed evidence means not assessed, not zero satisfaction. These indicators do not certify compliance.")
+        radar_hint.setWordWrap(True)
+        radar_hint.setObjectName("HintLabel")
+        radar_layout.addWidget(radar_hint)
+        overview_layout.addWidget(radar_box)
+        # Keep the charts and legend at their natural height even on small displays.
+        # Scroll the complete overview instead of compressing its contents.
+        self.dm_overview.setMinimumHeight(220)
+        overview_layout.addWidget(self.dm_overview, 1)
+        overview_scroll = QScrollArea()
+        overview_scroll.setWidgetResizable(True)
+        overview_scroll.setWidget(overview_page)
+        self.dm_tabs.addTab(wrap_overview(self, overview_scroll), "Overview")
+        self.dm_clear_evidence_radars()
         self.dm_flow = QTextEdit()
         self.dm_flow.setReadOnly(True)
         self.dm_flow.setPlainText("Scan a dataset to inspect the observed organization.")
@@ -81,7 +113,9 @@ class DataManagementViewMixin:
         findings_layout = QVBoxLayout(findings_page)
         filters = QHBoxLayout()
         self.dm_framework = QComboBox()
-        self.dm_framework.addItems(["All frameworks", "BIDS", "GDPR", "FAIR", "Quality"])
+        self.dm_framework.addItem("All frameworks", "All frameworks")
+        for key in ("BIDS", "FAIR", "Quality"):
+            self.dm_framework.addItem(FRAMEWORKS[key], key)
         self.dm_severity = QComboBox()
         self.dm_severity.addItems(["All severities", "error", "warning", "review", "ignore"])
         for widget in (self.dm_framework, self.dm_severity):
@@ -117,13 +151,11 @@ class DataManagementViewMixin:
         method.setReadOnly(True)
         method.setPlainText(
             "Methodology and references\n\n"
-            "BIDS: official local validator, structured findings; no self-defined compliance percentage.\n"
+            "Brain Imaging Data Structure: official local validator, structured findings; no self-defined compliance percentage.\n"
             "https://github.com/bids-standard/bids-validator\n\n"
-            "FAIR: selected NIM evidence indicators aligned with RDA principles, not the complete model. "
-            "Satisfied / applicable and assessed / applicable; unknown is not pass.\n"
+            "Findability, accessibility, interoperability and reusability: selected local evidence indicators aligned with Research Data Alliance principles, not the complete model. "
+            "Satisfied / assessed and assessed / all criteria; unassessed evidence is not a failure.\n"
             "https://doi.org/10.15497/rda00050\n\n"
-            "GDPR: local screening coverage and manual review; never certification.\n"
-            "https://eur-lex.europa.eu/eli/reg/2016/679/oj\n\n"
             "Availability: observed expected participant/session/datatype tuples / confirmed expected tuples.\n"
             "https://nipoppy.readthedocs.io/en/latest/explanations/manifest.html\n\n"
             "Full supplementary methods: docs/assessment-methodology.md. "
@@ -161,6 +193,7 @@ class DataManagementViewMixin:
 
     def dm_mark_stale(self, *_):
         self.dm_stale = True
+        self.dm_clear_evidence_radars()
         self.dm_summary_label.setText("Assessment settings changed. Refresh to obtain a current snapshot.")
         self.dm_set_export_enabled(False)
 
@@ -183,6 +216,7 @@ class DataManagementViewMixin:
         self.dm_scan_button.setEnabled(False)
         self.dm_set_export_enabled(False)
         self.dm_summary_label.setText("Assessing local inventory and selected reference engine…")
+        self.dm_clear_evidence_radars()
         self.dm_stale = False
         self.dm_worker = AssessmentWorker(root, self.dm_manifest_path.text().strip() or None,
                                           self.dm_validator_path.text().strip() or None,
@@ -197,6 +231,8 @@ class DataManagementViewMixin:
         worker, self.dm_worker = self.dm_worker, None
         if worker is not None:
             worker.deleteLater()
+        if not self.dm_stale and self.dm_snapshot:
+            self.dm_render()
 
     def dm_assessment_complete(self, snapshot):
         if self.dm_stale:
@@ -216,6 +252,7 @@ class DataManagementViewMixin:
     def dm_assessment_failed(self, message):
         self.dm_stale = True
         self.dm_summary_label.setText("Assessment unsuccessful: " + message)
+        self.dm_clear_evidence_radars()
         self.dm_set_export_enabled(False)
 
     def refresh_data_management_dashboard(self):
@@ -224,17 +261,40 @@ class DataManagementViewMixin:
     def refresh_data_management_view(self):
         self.dm_render()
 
+    def dm_clear_evidence_radars(self):
+        for title, label in getattr(self, "dm_evidence_radars", []):
+            label.clear()
+            label.setPixmap(self.dm_make_evidence_radar(title, {k: None for k in "FAIR"}))
+            label.setToolTip("No current assessment. Refresh to obtain evidence.")
+        for key, card in getattr(self, "dm_cards", {}).items():
+            card.setText(FRAMEWORKS.get(key, key) + "\nNot assessed")
+        if hasattr(self, "dm_overview"):
+            self.dm_overview.setPlainText("Select an existing dataset and refresh the assessment. Previous results are not current.")
+        render_actions(self, None)
+
     def dm_render(self, *_):
         snapshot = self.dm_snapshot
-        if not snapshot:
+        if not snapshot or self.dm_stale or (self.dm_worker and self.dm_worker.isRunning()):
+            self.dm_clear_evidence_radars()
             return
+        render_actions(self, snapshot)
+        if not self.dm_stale and not (self.dm_worker and self.dm_worker.isRunning()):
+            fair = snapshot["fair"]
+            satisfaction = {k: item["satisfaction"]["percent"]
+                            if item["assessment_coverage"]["percent"] else None
+                            for k, item in fair.items()}
+            coverage = {k: item["assessment_coverage"]["percent"] for k, item in fair.items()}
+            for (title, label), values in zip(self.dm_evidence_radars, (satisfaction, coverage)):
+                label.setPixmap(self.dm_make_evidence_radar(title, values))
+                label.setToolTip("Selected local FAIR evidence indicators; not a compliance score.")
+        elif self.dm_stale:
+            self.dm_clear_evidence_radars()
         v = snapshot["validator"]
         b = v["counts"]
-        self.dm_cards["BIDS"].setText(f"BIDS\n{v['status'].replace('_', ' ')}\n{b.get('error', 0)} errors · {b.get('warning', 0)} warnings"
-                                      if v["complete"] else f"BIDS\n{v['status'].replace('_',' ')}")
-        self.dm_cards["GDPR"].setText("GDPR\nReview required\nScreened " + format_ratio(snapshot["gdpr"]["screening_coverage"]))
-        self.dm_cards["FAIR"].setText("FAIR (limited subset)\n" + " · ".join(
-            k + ": " + (f"{x['satisfaction']['percent']:g}%" if x['satisfaction']['percent'] is not None else "N/A")
+        self.dm_cards["BIDS"].setText(f"Brain Imaging Data Structure\n{v['status'].replace('_', ' ')}\n{b.get('error', 0)} errors · {b.get('warning', 0)} warnings"
+                                      if v["complete"] else f"Brain Imaging Data Structure\n{v['status'].replace('_',' ')}")
+        self.dm_cards["FAIR"].setText("Research data evidence (limited subset)\n" + " · ".join(
+            PRINCIPLES.get(k, k) + ": " + (f"{x['satisfaction']['percent']:g}%" if x['satisfaction']['percent'] is not None else "Not assessed")
             for k, x in snapshot["fair"].items()))
         self.dm_cards["Expected datatype coverage"].setText("Expected datatype coverage\n" +
             format_ratio(snapshot["quality"]["expected_datatype_coverage"]))
@@ -252,19 +312,25 @@ class DataManagementViewMixin:
             return f"<html><body style='color:{t['text']};font-size:13px'>{content}</body></html>"
         self.dm_overview.setHtml(document(
             f"<h2>Dataset overview</h2><p>{h(snapshot['root'])}</p>" +
-            table([("Files", i["files"], "Participants", i["participants"]),
-                   ("Imaging sessions", i["sessions"], "Observed datatype tuples", i["observed_tuples"]),
+            table([("Files", i["files"], "Participants identified from standard paths", i["participants"]),
+                   ("Sessions identified from standard paths", i["sessions"], "Observed participant–session–data type combinations", i["observed_tuples"]),
                    ("Total bytes", i["bytes"], "Inventory", "Incomplete" if i["incomplete"] else "Scan completed")]) +
-            f"<p>Datatypes: {h(', '.join(i['datatypes']) or 'none recognized')}</p>" +
-            f"<h2>Reference validator</h2><p>{h(v['detail'])}</p>" +
+            f"<p>Data types recognized from standard paths: {h(', '.join(i['datatypes']) or 'none recognized')}</p>" +
+            "<p>Unrecognized participant, session or data type labels do not establish that the dataset contains no participants or recordings. Review non-standard organization separately.</p>" +
+            ("<h2>Candidate inventory from source recognition</h2>" +
+             table([("Proposed participants", i.get("candidate_participants",0), "Proposed sessions", i.get("candidate_sessions",0)),
+                    ("Proposed data type combinations", i.get("candidate_tuples",0), "Data types", ', '.join(i.get("candidate_datatypes",[])) or 'None proposed')]) +
+             "<p>Candidate identities and modalities require review. They are not validated standardized availability and are excluded from coverage ratings.</p>" +
+             ("<p>Source recognition incomplete; ordinary file inventory is still available.</p>" if i.get("candidate_incomplete") else "") if i.get("candidate_tuples") or i.get("candidate_incomplete") or not i["observed_tuples"] else "") +
+            f"<h2>Reference validator</h2><p>{h(v['detail'].replace('BIDS', 'Brain Imaging Data Structure'))}</p>" +
             "<h2>Findings and verified change</h2>" +
             table([("Errors", counts["error"], "Warnings", counts["warning"]),
-                   ("Review", counts["review"], "Resolved", len(compare["resolved"]) if compare["comparable"] else "N/A"),
+                   ("Review", counts["review"], "Resolved", len(compare["resolved"]) if compare["comparable"] else "Not assessed"),
                    ("New", len(compare["new"]), "Persistent", len(compare["persistent"])),
                    ("Unverified", len(compare["unverified"]), "Verified resolution rate",
                     format_ratio(compare["verified_resolved_rate"]) if compare["comparable"] else "Not assessed")]) +
-            "<h2>FAIR evidence indicators</h2>" +
-            "".join(f"<h3>{h(principle)} — {h(format_ratio(item['satisfaction']))}</h3>"
+            "<h2>Research data evidence indicators</h2>" +
+            "".join(f"<h3>{h(PRINCIPLES.get(principle, principle))} — {h(format_ratio(item['satisfaction']))}</h3>"
                     f"<p>Assessment coverage: {h(format_ratio(item['assessment_coverage']))}</p>" +
                     table([(c["name"], c["status"].replace("_", " ")) for c in item["criteria"]])
                     for principle, item in snapshot["fair"].items())
@@ -274,14 +340,14 @@ class DataManagementViewMixin:
             "\n    ↓\n".join(f"{stage}: {stages[stage]} files" for stage in
                 ("Source data", "Subject-organized data", "Derivatives", "Analysis", "Outputs", "Other / dataset support")
                 if stage in stages))
-        findings = [f for f in snapshot["findings"] if (self.dm_framework.currentText() == "All frameworks" or f["framework"] == self.dm_framework.currentText())
+        findings = [f for f in snapshot["findings"] if (self.dm_framework.currentData() == "All frameworks" or f["framework"] == self.dm_framework.currentData())
                     and (self.dm_severity.currentText() == "All severities" or f["severity"] == self.dm_severity.currentText())]
         self.dm_findings.setHtml(document(
             f"<h2>{len(findings)} findings in selected filter</h2>" +
             ("".join(
                 f"<table width='100%' cellpadding='10' cellspacing='0'><tr><td bgcolor='{t['soft']}'>"
                 f"<b style='color:{t['bad'] if f['severity'] == 'error' else t['warn']}'>{h(f['severity'].upper())}</b>"
-                f" · <b>{h(f['framework'])} / {h(f['rule'])}</b><br>"
+                f" · <b>{h(FRAMEWORKS.get(f['framework'], f['framework']))} / {h(f['rule'])}</b><br>"
                 f"<span style='color:{t['muted']}'>{h(f['location'] or 'Dataset-level')}</span><br>"
                 f"{h(f['message'])}<br><b>Recommended action:</b> {h(f['action'])}</td></tr></table><p></p>"
                 for f in findings) or "<p>No findings in this filter.</p>")

@@ -129,10 +129,12 @@ def test_live_assessment_and_report(studio, qtbot, tmp_path):
     assert not studio.dm_export_buttons[0].isEnabled()
 
 
-def test_transformer_scan_and_dry_run_do_not_write(studio, tmp_path, monkeypatch):
+@pytest.mark.parametrize("direct", [False, True], ids=["separate-destination", "direct-in-place"])
+def test_transformer_scan_and_dry_run_do_not_write(studio, qtbot, tmp_path, monkeypatch, direct):
     import nibabel as nib
     import numpy as np
     from nim_studio.core.compat import QMessageBox
+    from nim_studio.services.direct_transform import DIRECT_MODE
     source = tmp_path / "source"
     destination = tmp_path / "destination"
     folder = source / "sub-001" / "anat"
@@ -140,18 +142,53 @@ def test_transformer_scan_and_dry_run_do_not_write(studio, tmp_path, monkeypatch
     image = folder / "sub-001_T1w.nii.gz"
     nib.save(nib.Nifti1Image(np.zeros((3, 3, 3)), np.eye(4)), image)
     (folder / "sub-001_T1w.json").write_text("{}")
+
+    def snapshot(root):
+        return {p.relative_to(root).as_posix(): None if p.is_dir() else p.read_bytes()
+                for p in root.rglob("*")}
+
+    def tree_labels(tree):
+        from nim_studio.core.compat import Qt
+        model = tree.model()
+        from PySide6.QtCore import QModelIndex
+        def visit(parent):
+            for i in range(model.rowCount(parent)):
+                index = model.index(i, 0, parent)
+                yield str(model.data(index, Qt.DisplayRole))
+                yield from visit(index)
+        return list(visit(QModelIndex()))
+
+    before = snapshot(source)
+    warnings = []
     monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(str(args[-1])))
+    mode = DIRECT_MODE if direct else "Dry-run only"
+    assert studio.transform_transfer_mode.findText(mode) >= 0
+    studio.transform_transfer_mode.setCurrentText(mode)
     studio.transform_source.setText(str(source))
-    studio.transform_output.setText(str(destination))
+    if not direct:
+        studio.transform_output.setText(str(destination))
+    assert studio.transformer_direct_mode() == direct
+    from pathlib import Path
+    assert Path(studio.transform_output.text()).resolve() == (source if direct else destination).resolve()
     studio.scan_transformer()
-    assert studio.transform_model.rowCount() == 2
-    assert "sub-001" in studio.transform_source_tree.toPlainText()
-    assert "sub-001" in studio.transform_proposal_tree.toPlainText()
-    studio.run_transformer_dry_run()
-    assert studio.transform_dry_run_done
+    # Wait for the worker AND the final GUI model swap, not just worker completion.
+    qtbot.waitUntil(lambda: not studio._transform_busy, timeout=30000)
+    assert studio.transform_model.rowCount() == 2, warnings
+    assert not studio.transform_plan_stale, warnings
+    assert any("sub-001" in x for x in tree_labels(studio.transform_source_tree))
+    assert any("sub-001" in x for x in tree_labels(studio.transform_proposal_tree))
+    assert snapshot(source) == before
     assert not destination.exists()
-    assert image.exists()
+    studio.run_transformer_dry_run()
+    qtbot.waitUntil(lambda: not studio._transform_busy, timeout=30000)
+    assert studio.transform_dry_run_done, warnings
+    assert not destination.exists()
+    assert snapshot(source) == before
+    if direct:
+        studio.transform_backup_checkbox.setChecked(False)
+        studio.transform_review_checkbox.setChecked(True)
+        assert not studio.transform_execute_button.isEnabled(), "Real data must require backup confirmation"
 
 
 def test_shared_theme_preserves_brand_and_modules(studio):
@@ -175,18 +212,39 @@ def test_shared_theme_preserves_brand_and_modules(studio):
         studio.set_theme(original)
 
 
-def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_path):
-    studio.transform_source.setText(str(tmp_path))
+@pytest.mark.parametrize("direct", [False, True], ids=["separate-destination", "direct-in-place"])
+def test_transformer_reference_goals_distinguish_virtual_and_actual(studio, tmp_path, direct):
+    from nim_studio.services.direct_transform import DIRECT_MODE
+    from pathlib import Path
+    source = tmp_path / "source"
+    source.mkdir()
+    destination = tmp_path / "destination"
+    studio.transform_transfer_mode.setCurrentText(DIRECT_MODE if direct else "Dry-run only")
+    studio.transform_source.setText(str(source))
+    if not direct:
+        studio.transform_output.setText(str(destination))
+    assert studio.transformer_direct_mode() == direct
+    assert Path(studio.transform_output.text()).resolve() == (source if direct else destination).resolve()
     coin, validator = studio.transform_tool_panels[False]
+    proposed = studio.transform_tool_panels[True][1]
     assert "Not assessed" in coin.labels[0].text()
     assert "Not run" in validator.labels[-1].text()
+    assert "Not run" in proposed.labels[-1].text()
     studio.show_transformer_validator_snapshot({
-        "root": str(tmp_path), "timestamp": "test-date",
+        "root": str(source), "timestamp": "test-date",
         "validator": {"status": "errors_detected", "complete": True,
                       "counts": {"error": 2, "warning": 1}, "detail": "Test"}
     })
     assert "2 errors / 1 warnings" in validator.labels[-1].text()
-    assert "Not run" in studio.transform_tool_panels[True][1].labels[-1].text()
+    # Actual validation is keyed by physical dataset root, not by panel.
+    # In-place mode shares that root; a separate destination has not been validated.
+    if direct:
+        assert "Last actual" in proposed.labels[-1].text()
+        assert "2 errors / 1 warnings" in proposed.labels[-1].text()
+    else:
+        assert "Not run" in proposed.labels[-1].text()
+    # Actual-root validation must never certify the virtual proposal itself.
+    assert all("Not assessed" in label.text() for label in proposed.labels[:-1])
 
 
 def test_duplicate_selection_and_reference_safety(studio, tmp_path):

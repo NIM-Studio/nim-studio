@@ -1,5 +1,5 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import Path, QFileDialog, QMessageBox, QPrinter, QStandardItem, QTextDocument, Qt, csv
+from nim_studio.core.compat import Path, QFileDialog, QMessageBox, QPrinter, QTextDocument, Qt, csv
 
 
 class TransformerReportingMixin:
@@ -119,28 +119,4 @@ class TransformerReportingMixin:
             QMessageBox.warning(self, "Malformed mapping", "Every mapping row must contain exactly the expected columns.")
             return
 
-        self.transform_model.blockSignals(True)
-        self.transform_model.removeRows(0, self.transform_model.rowCount())
-
-        for row_values in rows[1:]:
-            items = []
-            for idx, value in enumerate(row_values):
-                item = QStandardItem(value)
-                if idx in {0, 2, 5, 6, 7, 8, 9, 10, 12, 13}:
-                    item.setEditable(True)
-                else:
-                    item.setEditable(False)
-                items.append(item)
-            self.transform_model.appendRow(items)
-
-        self.transform_model.blockSignals(False)
-
-        self.transform_dry_run_done = False
-        self.transform_review_checkbox.setChecked(False)
-        self.transform_dry_run_label.setText("Dry-run status: imported mapping requires review and dry-run")
-
-        self.update_transformer_summary()
-        self.apply_transformer_table_filter()
-        self.update_transform_execute_state()
-
-        QMessageBox.information(self, "Import complete", "Reviewed transformer mapping imported successfully.")
+        self.load_transformer_rows(rows[1:], from_import=True)

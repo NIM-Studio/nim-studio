@@ -19,6 +19,7 @@ from nim_studio.core.legal_acceptance import LegalAcceptanceMixin
 from nim_studio.ui.dialogs.legal import LegalDialogsMixin
 from nim_studio.modules.dataset_setup.view import DatasetViewMixin
 from nim_studio.ui.navigation import NavigationMixin
+from nim_studio.ui.module_toolbar import ModuleToolbar
 from nim_studio.modules.project_setup.view import ProjectViewMixin
 from nim_studio.modules.project_setup.architecture import ProjectArchitectureMixin
 from nim_studio.modules.dataset_setup.architecture import DatasetArchitectureMixin
@@ -43,6 +44,8 @@ from nim_studio.modules.duplicate_audit.hashing import DuplicateHashingMixin
 from nim_studio.modules.duplicate_audit.quarantine import DuplicateQuarantineMixin
 from nim_studio.modules.duplicate_audit.ownership import DuplicateOwnershipMixin
 from nim_studio.ui.styles.theme import ThemeMixin
+from nim_studio.ui.tutorial_mode import TutorialModeMixin
+from nim_studio.ui.processing_status import ProcessingStatus
 
 
 class NIMStudio(
@@ -81,9 +84,13 @@ class NIMStudio(
     DuplicateQuarantineMixin,
     DuplicateOwnershipMixin,
     ThemeMixin,
+    TutorialModeMixin,
 ):
-    def __init__(self):
+    def __init__(self, tutorial_owner=None):
         super().__init__()
+        self._tutorial_owner = tutorial_owner
+        self._tutorial_worker = None
+        self._tutorial_window = None
 
         self.setWindowTitle(f"{APP_NAME} {APP_VERSION} - {APP_SUBTITLE}")
         self.setMinimumSize(1160, 780)
@@ -193,8 +200,23 @@ class NIMStudio(
         self.module_sidebar.setObjectName("ModuleSidebar")
         self.module_sidebar.setFixedWidth(200)
         self.tabs.tabBar().hide()
-        navigation_layout.addWidget(self.module_sidebar)
-        navigation_layout.addWidget(self.tabs, 1)
+        # Keep the existing sidebar width and styles; only add the bottom toggle.
+        sidebar_layout = QVBoxLayout()
+        sidebar_layout.setContentsMargins(0, 0, 0, 0)
+        sidebar_layout.setSpacing(6)
+        sidebar_layout.addWidget(self.module_sidebar, 1)
+        self.processing_status = ProcessingStatus(self)
+        self.processing_status.cancel.clicked.connect(self.cancel_transformer_operation)
+        sidebar_layout.addWidget(self.processing_status)
+        self.tutorial_card = self.create_tutorial_control()
+        sidebar_layout.addWidget(self.tutorial_card)
+        navigation_layout.addLayout(sidebar_layout)
+        # A compact shared header above existing module content; sidebar and logos unchanged.
+        module_column = QVBoxLayout()
+        module_column.setContentsMargins(0, 0, 0, 0)
+        module_column.setSpacing(6)
+        module_column.addWidget(self.tabs, 1)
+        navigation_layout.addLayout(module_column, 1)
         root_layout.addLayout(navigation_layout, 1)
 
         self.start_tab = QWidget()
@@ -264,6 +286,8 @@ class NIMStudio(
         self.build_preview_tab()
         self.build_report_tab()
         self.build_duplicate_tab()
+        self.module_action_toolbar = ModuleToolbar(self)
+        module_column.insertWidget(0, self.module_action_toolbar)
         # self.build_catalogue_tab()
 
         self.apply_style()
@@ -272,6 +296,19 @@ class NIMStudio(
         self.schedule_preview()
 
     def closeEvent(self, event):
+        if self._tutorial_owner is not None and not getattr(self, "_tutorial_disposing", False):
+            self._tutorial_owner.suspend_tutorial_workspace(self)
+            event.ignore()
+            return
+        if getattr(self, "_transform_busy", False):
+            self.cancel_transformer_operation()
+            event.ignore()
+            return
+        if self._tutorial_worker is not None:
+            self._tutorial_cancel_requested = True
+            self._tutorial_worker.requestInterruption()
+            event.ignore()
+            return
         duplicate_worker = getattr(self, "dup_worker", None)
         if duplicate_worker is not None and duplicate_worker.isRunning():
             duplicate_worker.requestInterruption()
@@ -290,7 +327,12 @@ class NIMStudio(
             )
             event.ignore()
             return
+        if self._tutorial_owner is None and not self.tutorial_prepare_owner_close():
+            event.ignore()
+            return
         timer = getattr(self, "dm_refresh_timer", None)
         if timer is not None:
             timer.stop()
+        if self._tutorial_owner is not None:
+            self._tutorial_owner.tutorial_exit(self)
         super().closeEvent(event)
