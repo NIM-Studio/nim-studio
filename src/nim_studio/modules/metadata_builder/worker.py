@@ -36,6 +36,19 @@ class MetadataScanner(MetadataExtractionMixin):
             if self.progress_callback and (force or monotonic() - last_report >= .2):
                 self.progress_callback((len(inventory), len(summary["subjects"]), json_files, header_reads))
                 last_report = monotonic()
+        # Reuse the Transformer detector only where standardized participant paths do not already describe the source.
+        from nim_studio.services.shared_inventory import proposals
+        from nim_studio.services.assessment import entities
+        from nim_studio.services.transformer_scan import ScanCancelled
+        inferred = {}
+        try:
+            inferred, inference_errors = proposals(root, walk_files, self.interruption_check or (lambda: False))
+            scan_errors.extend(inference_errors)
+        except ScanCancelled:
+            raise MetadataScanCancelled()
+        except Exception as exc:
+            summary["inferred_inventory_error"] = str(exc)
+        summary["inferred_inventory"] = {p: r for p, r in inferred.items() if not entities(p)}
         for file_path, file_stat in walk_files(root, scan_errors):
             self.check_cancelled()
             inventory.append(make_entry(file_path.relative_to(root), file_stat.st_size))
@@ -44,6 +57,12 @@ class MetadataScanner(MetadataExtractionMixin):
                 continue
 
             row = self.infer_metadata_scan_row(root, file_path)
+            candidate = summary["inferred_inventory"].get(row["relative_path"])
+            if candidate:
+                for key in ("participant_id", "session_id", "datatype", "suffix", "task", "run"):
+                    if candidate[key] not in ("", "n/a", "unknown"):
+                        row[key] = candidate[key]
+                row["identity_source"] = "Transformer proposal; review required"
             if extension(file_path.name) in {".edf", ".bdf", ".vhdr", ".snirf", ".nwb", ".tif", ".tiff", ".ome.tif", ".ome.tiff"}:
                 research_headers[row["relative_path"]] = candidate_header(file_path)
 
@@ -55,6 +74,8 @@ class MetadataScanner(MetadataExtractionMixin):
             nifti_metadata, nifti_sources = self.extract_nifti_bids_metadata(file_path)
             dicom_metadata, dicom_sources = self.extract_dicom_bids_metadata(file_path)
             filename_metadata, filename_sources = self.extract_filename_bids_metadata(row)
+            if candidate:
+                filename_sources = {key: "Transformer proposal; review required" for key in filename_metadata}
             header_reads += int(bool(nifti_metadata or dicom_metadata or research_headers.get(row["relative_path"], ({}, ""))[0]))
             json_files += int(file_path.suffix.lower() == ".json")
 

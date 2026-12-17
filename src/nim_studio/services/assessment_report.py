@@ -39,12 +39,11 @@ def report_data(snapshot, comparison, detailed=False):
         "dataset": snapshot["root"] if detailed else "Selected dataset",
         "manifest": snapshot["manifest"] if detailed else ("Confirmed manifest" if snapshot["manifest"] else None),
         "inventory": snapshot["inventory"], "validator": snapshot["validator"],
-        "fair": snapshot["fair"], "gdpr": snapshot["gdpr"], "quality": snapshot["quality"],
+        "fair": snapshot["fair"], "quality": snapshot["quality"],
         "findings": [clean(f) for f in snapshot["findings"]], "comparison": compare,
         "truncated": snapshot["truncated"], "detailed_paths": detailed,
         "scope": "Local selected folder; hidden and symlinked entries excluded from NIM inventory.",
-        "limitations": "FAIR is a limited NIM evidence subset, not a complete RDA assessment. "
-                       "GDPR screening is not a legal compliance or anonymization certification. "
+        "limitations": "Findability, accessibility, interoperability and reusability indicators are a limited evidence subset. "
                        "Availability is measured at the datatype level, not scientific imaging quality."
     }
 
@@ -61,7 +60,8 @@ def report_html(data):
                     f"<td><b>{e(f['message'])}</b><br>{e(f['location'] or 'Dataset')}</td>"
                     f"<td>{e(f['action'])}<br><small>{e(f['source'])}</small></td></tr>")
     resolved = "".join(f"<li>{e(f['rule'])} · {e(f['location'] or 'Dataset')}</li>" for f in cmp["resolved"])
-    fair = "".join(f"<tr><td>{e(k)}</td><td>{e(format_ratio(v['satisfaction']))}</td>"
+    names = {"F": "Findability", "A": "Accessibility", "I": "Interoperability", "R": "Reusability"}
+    fair = "".join(f"<tr><td>{e(names.get(k, k))}</td><td>{e(format_ratio(v['satisfaction']))}</td>"
                    f"<td>{e(format_ratio(v['assessment_coverage']))}</td></tr>" for k, v in data["fair"].items())
     validator = data["validator"]
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>NIM Studio assessment</title>
@@ -74,19 +74,18 @@ th{{background:#edf2f7;color:#34465a}} small{{color:#516171}} .note{{background:
 {'<br>Finding list truncated: counts may be incomplete.' if data['truncated'] else ''}</p>
 <table><tr><th>Errors</th><th>Warnings</th><th>Review required</th><th>Resolved since baseline</th></tr>
 <tr><td><h2>{counts['error']}</h2></td><td><h2>{counts['warning']}</h2></td><td><h2>{counts['review']}</h2></td>
-<td><h2>{len(cmp['resolved']) if cmp['comparable'] else 'N/A'}</h2></td></tr></table>
-<h2>BIDS reference validator</h2><p><b>{e(validator['status'].replace('_',' '))}</b> · version {e(validator['version'] or 'unknown')}<br>{e(validator['detail'])}</p>
+<td><h2>{len(cmp['resolved']) if cmp['comparable'] else 'Not assessed'}</h2></td></tr></table>
+<h2>Brain Imaging Data Structure reference validator</h2><p><b>{e(validator['status'].replace('_',' '))}</b> · version {e(validator['version'] or 'unknown')}<br>{e(validator['detail'])}</p>
 <p>Official issue records: {e(validator.get('counts', {}))}. Distinct inventory error locations: {validator.get('distinct_inventory_error_locations', 0)}. No official compliance percentage.</p>
-<h2>FAIR evidence indicators (limited subset)</h2><table><tr><th>Principle</th><th>Satisfied applicable criteria</th><th>Assessment coverage</th></tr>{fair}</table>
-<h2>GDPR-aware privacy screening</h2><p>Screening coverage: {e(format_ratio(data['gdpr']['screening_coverage']))}. Manual governance review required.</p>
+<h2>Research data evidence indicators (limited subset)</h2><table><tr><th>Principle</th><th>Satisfied assessed criteria</th><th>Assessment coverage</th></tr>{fair}</table>
 <h2>Inventory and expected availability</h2><p>Files: {data['inventory']['files']} · observed participant/session/datatype tuples: {data['inventory']['observed_tuples']}<br>
-Expected datatype coverage: {e(format_ratio(data['quality']['expected_datatype_coverage']))}</p>
+Expected data type coverage: {e(format_ratio(data['quality']['expected_datatype_coverage']))}</p>
+<p>Proposed non-standard participant identities: {data['inventory'].get('candidate_participants', 0)} · proposed sessions: {data['inventory'].get('candidate_sessions', 0)} · proposed data types: {e(', '.join(data['inventory'].get('candidate_datatypes', [])) or 'None proposed')}. Candidate inventory is not validated availability.</p>
 <h2>Current findings</h2><table><tr><th>Severity</th><th>Rule</th><th>Evidence / location</th><th>Recommended action</th></tr>{''.join(rows) or '<tr><td colspan="4">No findings reported in assessed scope.</td></tr>'}</table>
 <h2>Comparison with initial assessment</h2><p>{'Comparable snapshot' if cmp['comparable'] else 'No comparable baseline'} ·
 Resolved: {len(cmp['resolved'])} · New: {len(cmp['new'])} · Persistent: {len(cmp['persistent'])} · Unverified: {len(cmp['unverified'])}</p>
-<p>Verified resolution rate: {e(format_ratio(cmp["verified_resolved_rate"])) if cmp["comparable"] else "Not assessed"}</p><ul>{resolved}</ul><h2>Methodology &amp; references</h2><p><a href="https://github.com/bids-standard/bids-validator">Official BIDS Validator</a> ·
-<a href="https://doi.org/10.15497/rda00050">RDA FAIR Data Maturity Model</a> ·
-<a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj">GDPR Regulation 2016/679</a> ·
+<p>Verified resolution rate: {e(format_ratio(cmp["verified_resolved_rate"])) if cmp["comparable"] else "Not assessed"}</p><ul>{resolved}</ul><h2>Methodology &amp; references</h2><p><a href="https://github.com/bids-standard/bids-validator">Official Brain Imaging Data Structure Validator</a> ·
+<a href="https://doi.org/10.15497/rda00050">Research Data Alliance data maturity model</a> ·
 <a href="https://nipoppy.readthedocs.io/en/latest/explanations/manifest.html">Nipoppy manifest</a>.
 See docs/assessment-methodology.md for formulas, scope and limitations.</p></body></html>"""
 

@@ -5,7 +5,7 @@ from collections import Counter
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,
     QPushButton,QComboBox,QTableWidget,QTableWidgetItem,QHeaderView,QInputDialog,
-    QFileDialog,QMessageBox,QTabWidget,QCheckBox,QListWidget,QListWidgetItem,QAbstractItemView)
+    QFileDialog,QMessageBox,QTabWidget,QCheckBox,QListWidget,QListWidgetItem,QAbstractItemView,QGridLayout)
 from nim_studio.services.research_metadata import (FAMILIES, INTERVENTIONS, ASSESSMENTS,
     ASSAYS, PRIVATE, candidate_header, field_names, read_table, cohort_import, tsv, schema_catalog)
 
@@ -30,10 +30,10 @@ class ResearchWorkspace(QWidget):
         self.current_id=None; self.cohort_values={}; self.cohort_defs={}; self.cohort_selected=set()
         self.cohort_ids=[]; self.variable=None; self._busy=False
         layout=QVBoxLayout(self)
-        self.status=QLabel("Select and scan a dataset in Metadata templates, or add a manual research record.")
+        self.status=QLabel("Scan a dataset above, then review recordings or participant information below.")
         self.status.setWordWrap(True); self.status.setObjectName("HintLabel"); layout.addWidget(self.status)
         tabs=QTabWidget(); layout.addWidget(tabs)
-        review=QWidget(); tabs.addTab(review,"Research data & acquisition metadata"); box=QVBoxLayout(review)
+        review=QWidget(); tabs.addTab(review,"Data types & recordings"); box=QVBoxLayout(review)
         controls=QHBoxLayout(); box.addLayout(controls)
         self.family=QComboBox(); self.family.addItem("All data families","")
         for key,(label,kind,_) in FAMILIES.items(): self.family.addItem(label+" · "+kind,key)
@@ -45,6 +45,15 @@ class ResearchWorkspace(QWidget):
         self.inventory.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
         self.inventory.setSelectionBehavior(QAbstractItemView.SelectRows); self.inventory.setSelectionMode(QAbstractItemView.SingleSelection)
         self.inventory.setEditTriggers(QAbstractItemView.NoEditTriggers); self.inventory.itemSelectionChanged.connect(self.select_record); box.addWidget(self.inventory,2)
+        advanced=QCheckBox("Show advanced recording details")
+        box.addWidget(advanced)
+        for column in (2,3,4): self.inventory.setColumnHidden(column,True)
+        self.scope.hide()
+        def toggle_recording_details(checked):
+            for column in (2,3,4): self.inventory.setColumnHidden(column,not checked)
+            self.scope.setVisible(checked)
+            if not checked: self.scope.setCurrentIndex(0)
+        advanced.toggled.connect(toggle_recording_details)
         self.filtered=QLabel(""); box.addWidget(self.filtered)
         paging=QHBoxLayout(); box.addLayout(paging); self.page=0
         for label,delta in [("Previous page",-1),("Next page",1)]:
@@ -57,10 +66,11 @@ class ResearchWorkspace(QWidget):
         self.family_edit.currentIndexChanged.connect(self.change_family); editbar.addWidget(self.family_edit)
         self.header_button=QPushButton("Read available header"); self.header_button.clicked.connect(self.load_header); editbar.addWidget(self.header_button)
         self.schema_button=QPushButton("Load BIDS schema JSON"); self.schema_button.clicked.connect(self.load_schema); editbar.addWidget(self.schema_button)
-        link=QHBoxLayout(); box.addLayout(link)
+        self.schema_button.hide(); advanced.toggled.connect(self.schema_button.setVisible)
+        link_panel=QWidget(); link=QGridLayout(link_panel); box.addWidget(link_panel); link_panel.hide(); advanced.toggled.connect(link_panel.setVisible)
         self.link_fields={}
         for name,label in [("participant_id","Participant (coded)"),("session_id","Session / visit"),("linked_record","Linked recording / sample ID"),("custom_type","Custom type")]:
-            w=QLineEdit(); w.setPlaceholderText(label); w.editingFinished.connect(self.save_links); self.link_fields[name]=w; link.addWidget(w)
+            w=QLineEdit(); w.setPlaceholderText(label); w.editingFinished.connect(self.save_links); self.link_fields[name]=w; index=len(self.link_fields)-1; link.addWidget(w,index//2,index%2)
         self.field_table=QTableWidget(0,4); self.field_table.setHorizontalHeaderLabels(["Field","Value (editable)","Source / state","Schema description / notes"])
         self.field_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch); self.field_table.horizontalHeader().setSectionResizeMode(3,QHeaderView.Stretch)
         self.field_table.itemChanged.connect(self.edit_value); box.addWidget(self.field_table,2)
@@ -70,23 +80,30 @@ class ResearchWorkspace(QWidget):
         fieldbar.addStretch()
         note=QLabel("Values are candidates. Blank fields require manual entry or an approved source. No official validation is claimed. Only explicitly included records are exported; never enter direct identifiers.")
         note.setWordWrap(True); box.addWidget(note)
-        cohort=QWidget(); tabs.addTab(cohort,"Cohort & participant metadata"); cl=QVBoxLayout(cohort)
-        self.cohort_mode=QComboBox(); self.cohort_mode.addItems(["Do not add cohort information (preserve existing)","Use existing cohort information","Define or import cohort information"])
+        cohort=QWidget(); tabs.addTab(cohort,"Cohort & participants"); cl=QVBoxLayout(cohort)
+        self.cohort_mode=QComboBox(); self.cohort_mode.addItems(["Keep existing participant data", "Select existing variables", "Import / edit participant data"])
         self.cohort_mode.currentIndexChanged.connect(self.mode_changed); cl.addWidget(self.cohort_mode)
-        self.cohort_note=QLabel("Participant IDs originate from the selected dataset. Existing source tables are never modified. Select variables and edit values only after checking authorization.")
+        self.cohort_note=QLabel("1. Choose a mode.  2. Import or select a variable.  3. Review its values and include it in the export. Source tables are never modified.")
         self.cohort_note.setWordWrap(True); cl.addWidget(self.cohort_note)
         cbar=QHBoxLayout(); cl.addLayout(cbar)
         self.variable_select=QComboBox(); self.variable_select.currentTextChanged.connect(self.show_variable); cbar.addWidget(self.variable_select,1)
         self.add_variable_button=QPushButton("Add variable"); self.add_variable_button.clicked.connect(self.add_variable); cbar.addWidget(self.add_variable_button)
         self.import_button=QPushButton("Import CSV / TSV / XLSX"); self.import_button.clicked.connect(self.import_cohort); cbar.addWidget(self.import_button)
         self.use_variable=QCheckBox("Include variable in participants export"); self.use_variable.toggled.connect(self.toggle_variable); cl.addWidget(self.use_variable)
-        db=QHBoxLayout(); cl.addLayout(db)
-        self.definition=QLineEdit(); self.definition.setPlaceholderText("Description"); self.definition.editingFinished.connect(self.save_definition); db.addWidget(self.definition,2)
-        self.units=QLineEdit(); self.units.setPlaceholderText("Units (optional)"); self.units.editingFinished.connect(self.save_definition); db.addWidget(self.units)
-        self.levels=QLineEdit(); self.levels.setPlaceholderText("Categories, e.g. HC=Healthy control, FTD=FTD"); self.levels.editingFinished.connect(self.save_definition); db.addWidget(self.levels,2)
-        db2=QHBoxLayout(); cl.addLayout(db2)
+        details_toggle=QPushButton("Advanced variable definition ▸")
+        details_toggle.setCheckable(True); cl.addWidget(details_toggle)
+        details=QWidget(); details_layout=QVBoxLayout(details); details_layout.setContentsMargins(0,0,0,0)
+        details_toggle.toggled.connect(details.setVisible)
+        details_toggle.toggled.connect(lambda checked: details_toggle.setText("Advanced variable definition ▾" if checked else "Advanced variable definition ▸"))
+        cl.addWidget(details); details.hide()
+        db=QGridLayout(); details_layout.addLayout(db)
+        self.definition=QLineEdit(); self.definition.setPlaceholderText("Description"); self.definition.editingFinished.connect(self.save_definition); db.addWidget(QLabel("Description"),0,0); db.addWidget(self.definition,0,1)
+        self.units=QLineEdit(); self.units.setPlaceholderText("Units (optional)"); self.units.editingFinished.connect(self.save_definition); db.addWidget(QLabel("Units"),1,0); db.addWidget(self.units,1,1)
+        self.levels=QLineEdit(); self.levels.setPlaceholderText("Categories, e.g. HC=Healthy control, FTD=FTD"); self.levels.editingFinished.connect(self.save_definition); db.addWidget(QLabel("Categories"),2,0); db.addWidget(self.levels,2,1)
+        db2=QHBoxLayout(); details_layout.addLayout(db2)
         self.value_type=QComboBox(); self.value_type.addItems(["unspecified","string","integer","number","categorical","ordinal"]); self.value_type.currentIndexChanged.connect(self.save_definition); db2.addWidget(QLabel("Value type")); db2.addWidget(self.value_type)
         self.term_url=QLineEdit(); self.term_url.setPlaceholderText("Controlled vocabulary URI (optional)"); self.term_url.editingFinished.connect(self.save_definition); db2.addWidget(self.term_url)
+        self.cohort_overview=QLabel("No variables yet. Scan or import a participant table."); self.cohort_overview.setWordWrap(True); cl.addWidget(self.cohort_overview)
         self.cohort_table=QTableWidget(0,2); self.cohort_table.setHorizontalHeaderLabels(["Participant ID","Value / category"]); self.cohort_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch); self.cohort_table.itemChanged.connect(self.cohort_edit); cl.addWidget(self.cohort_table)
         self.mode_changed()
 
@@ -255,9 +272,15 @@ class ResearchWorkspace(QWidget):
 
     def mode_changed(self):
         mode=self.cohort_mode.currentIndex()
-        self.variable_select.setEnabled(mode>0); self.use_variable.setEnabled(mode>0)
+        self.variable_select.setEnabled(True); self.use_variable.setEnabled(mode>0)
         self.add_variable_button.setEnabled(mode==2); self.import_button.setEnabled(mode==2)
-        for w in (self.definition,self.units,self.levels,self.value_type,self.term_url,self.cohort_table): w.setEnabled(mode==2)
+        for w in (self.definition,self.units,self.levels,self.value_type,self.term_url): w.setEnabled(mode==2)
+        self.cohort_table.setEnabled(True)
+        self.cohort_table.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed if mode==2 else QAbstractItemView.NoEditTriggers)
+        for i in range(self.cohort_table.rowCount()):
+            widget=self.cohort_table.cellWidget(i,1)
+            if widget is not None: widget.setEnabled(mode==2)
+        self.cohort_overview.setText(f"{len(self.cohort_ids)} participants · {len(set(self.cohort_values) | set(self.cohort_defs))} variables · {len(self.cohort_selected)} selected for review")
         self.changed()
 
     def refresh_variables(self):
@@ -265,6 +288,7 @@ class ResearchWorkspace(QWidget):
         self.variable_select.addItems(sorted(set(self.cohort_values)|set(self.cohort_defs)))
         if selected: self.variable_select.setCurrentText(selected)
         self.variable_select.blockSignals(False); self.show_variable(self.variable_select.currentText())
+        self.mode_changed()
 
     def show_variable(self,key):
         self._busy=True
@@ -283,10 +307,12 @@ class ResearchWorkspace(QWidget):
                     combo.currentTextChanged.connect(lambda value,p=identifier,k=key:self.set_cohort(p,k,value)); self.cohort_table.setCellWidget(i,1,combo)
                 else:
                     self.cohort_table.removeCellWidget(i,1); self.cohort_table.setItem(i,1,item(val,True))
+                cell_widget=self.cohort_table.cellWidget(i,1)
+                if cell_widget is not None: cell_widget.setEnabled(self.cohort_mode.currentIndex()==2)
         finally: self._busy=False
 
     def set_cohort(self,identifier,key,value):
-        if not self._busy:
+        if not self._busy and self.cohort_mode.currentIndex()==2:
             typ=self.cohort_defs.get(key,{}).get("NIMValueType")
             if value not in ("","n/a") and typ in ("integer","number"):
                 try: int(value) if typ=="integer" else float(value)
@@ -303,7 +329,7 @@ class ResearchWorkspace(QWidget):
         if self._busy or not self.variable: return
         if checked: self.cohort_selected.add(self.variable)
         else: self.cohort_selected.discard(self.variable)
-        self.changed()
+        self.mode_changed()
 
     def save_definition(self):
         if self._busy or not self.variable: return

@@ -28,9 +28,16 @@ def test_empty_root_unassessed(tmp_path):
     s = assess_dataset(tmp_path, validate=False)
     assert s["inventory"]["files"] == 0
     assert s["quality"]["expected_datatype_coverage"]["percent"] is None
-    assert s["gdpr"]["screening_coverage"]["percent"] is None
+    assert "gdpr" not in s
+    assert "screened_paths" not in s
+    assert all(f["framework"] != "GDPR" for f in s["findings"])
     assert s["validator"]["status"] == "not_run"
     assert ratio(0, 0)["percent"] is None
+    for group in s["fair"].values():
+        assessed = sum(c["status"] != "not_assessed" for c in group["criteria"])
+        satisfied = sum(c["status"] == "satisfied" for c in group["criteria"])
+        assert group["satisfaction"] == ratio(satisfied, assessed)
+        assert group["assessment_coverage"] == ratio(assessed, len(group["criteria"]))
 
 
 def test_manifest_coverage_and_refresh(tmp_path):
@@ -69,27 +76,43 @@ def test_sessionless_single_modality(tmp_path):
     assert s["inventory"]["sessions"] == 0
 
 
-def test_privacy_flags_and_redacted_report(tmp_path):
+def test_regulatory_assessment_removed_and_redacted_report(tmp_path, monkeypatch):
     path = tmp_path / "person-name-hidden.json"
     path.write_text(json.dumps({"PatientName": "Sensitive Name"}))
-    s = assess_dataset(tmp_path, validate=False)
-    assert s["gdpr"]["screening_coverage"] == ratio(1, 1)
-    assert any(f["rule"] == "GDPR-01" for f in s["findings"])
+    (tmp_path / "dataset_description.json").write_text('{"Name":"Demo","BIDSVersion":"1.10.0"}')
+    def run(args, **kwargs):
+        if args[-1] == "--version":
+            return SimpleNamespace(returncode=0, stdout="2.0.0")
+        return SimpleNamespace(returncode=1, stdout=json.dumps({"issues": {"issues": [{
+            "severity": "error", "code": "JSON_KEY_REQUIRED",
+            "location": "/person-name-hidden.json", "message": "Sensitive Name"
+        }]}}))
+    monkeypatch.setattr("nim_studio.services.assessment.subprocess.run", run)
+    s = assess_dataset(tmp_path, validator_executable="local-test-executable")
+    assert "gdpr" not in s and "screened_paths" not in s
+    assert all(f["framework"] != "GDPR" for f in s["findings"])
+    assert any(f["location"] == "person-name-hidden.json" for f in s["findings"]), "Redaction test must contain an actual location to redact"
+    assert s["validator"]["complete"]
     data = report_data(s, compare_snapshots(None, s))
-    content = json.dumps(data)
-    assert "Sensitive Name" not in content
-    assert "person-name-hidden" not in content
-    assert str(tmp_path) not in content
-    assert "GDPR" in report_html(data)
-    p = tmp_path.parent / "test_report.tsv"
+    assert "gdpr" not in data
+    html = report_html(data)
+    assert "GDPR" not in html and "General Data Protection Regulation" not in html
+    p = tmp_path.parent / (tmp_path.name + "-report.tsv")
     export_report(p, data, "tsv")
-    assert "framework" in p.read_text()
-    assert "person-name-hidden" not in p.read_text()
+    tsv = p.read_text(encoding="utf-8")
+    assert "framework" in tsv
+    for content in (json.dumps(data), html, tsv):
+        assert "Sensitive Name" not in content
+        assert "person-name-hidden" not in content
+        assert str(tmp_path) not in content
+        assert "GDPR" not in content
+    # Removing a source file without a recheck is not verified resolution.
     path.unlink()
     after = assess_dataset(tmp_path, validate=False)
     delta = compare_snapshots(s, after)
-    assert not delta["resolved"]
-    assert any(f["rule"] == "GDPR-01" for f in delta["unverified"])
+    assert delta["comparable"]
+    assert not any(f["framework"] == "BIDS" and f["location"] == "person-name-hidden.json" for f in delta["resolved"])
+    assert any(f["framework"] == "BIDS" and f["location"] == "person-name-hidden.json" for f in delta["unverified"])
 
 
 def test_validator_structured_adapter(tmp_path, monkeypatch):

@@ -1,11 +1,15 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import Path, QCheckBox, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox, QStandardItem, QStandardItemModel, QTableView, QTextEdit, QVBoxLayout, QWidget
-from nim_studio.ui.styles.components import ToolGoals, compact_row, page_heading
-from nim_studio.services.transformer_plan import tree_lines, within
+from nim_studio.core.compat import Path, QCheckBox, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox, QStandardItemModel, QTableView, QTextEdit, QVBoxLayout, QWidget, Qt
+from nim_studio.ui.styles.components import compact_row, page_heading, ToolGoals
+from nim_studio.services.transformer_plan import within
+from nim_studio.services.direct_transform import DIRECT_MODE
 from nim_studio.standards.bids_modalities import BIDS_TRANSFORMER_DETECTION_MODES
+from nim_studio.modules.bids_transformer.workspace import TransformerWorkspaceMixin
+from nim_studio.modules.bids_transformer.intelligence_view import TransformerIntelligenceMixin
+from nim_studio.services.transformer_scan import HEADERS
 
 
-class TransformerViewMixin:
+class TransformerViewMixin(TransformerWorkspaceMixin, TransformerIntelligenceMixin):
     def build_transformer_tab(self):
         outer = QVBoxLayout()
         outer.setContentsMargins(0, 0, 0, 0)
@@ -13,6 +17,14 @@ class TransformerViewMixin:
 
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
+        self.transform_scroll = left_scroll
+        self._transform_busy = False
+        self._transform_scan_worker = None
+        self.transform_branch_rows = None
+        self.transform_architecture_info = {}
+        self.transform_plan_stale = False
+        self.transform_direct_plan = None
+        self.transform_separate_output = ""
         left_content = QWidget()
         left_layout = QVBoxLayout(left_content)
         left_layout.setContentsMargins(20, 16, 20, 20)
@@ -229,12 +241,16 @@ class TransformerViewMixin:
         self.transform_transfer_mode = QComboBox()
         self.transform_transfer_mode.setMinimumHeight(34)
         self.transform_transfer_mode.addItems([
+            DIRECT_MODE,
             "Dry-run only",
             "Copy and rename",
             "Copy without renaming",
             "Move and rename"
         ])
         self.transform_transfer_mode.currentIndexChanged.connect(self.update_transform_execute_state)
+        self.transform_verify_direct = QCheckBox("Verify direct moves with SHA-256 (slower)")
+        self.transform_verify_direct.setToolTip("Optional full reads before and after the move. By default file identity and size are checked without reading file contents.")
+        self.transform_verify_direct.toggled.connect(self.invalidate_transformer_plan)
 
         self.transform_export_button = QPushButton("Export mapping CSV")
         self.transform_export_button.setMinimumHeight(34)
@@ -247,6 +263,7 @@ class TransformerViewMixin:
         transfer_layout.addWidget(transfer_hint)
         transfer_layout.addWidget(QLabel("Transfer mode"))
         transfer_layout.addWidget(self.transform_transfer_mode)
+        transfer_layout.addWidget(self.transform_verify_direct)
         transfer_layout.addLayout(compact_row(self.transform_export_button, self.transform_import_button))
         transfer_layout.addStretch()
         transfer_box.setLayout(transfer_layout)
@@ -269,12 +286,16 @@ class TransformerViewMixin:
         self.transform_filter_search = QLineEdit()
         self.transform_filter_search.setPlaceholderText("Search source or proposed path")
 
+        self.transform_issue_filter = QComboBox()
+        self.transform_issue_filter.addItems(["All mapping issues", "Review / unresolved", "Unknown identity or type", "Destination collisions", "Deferred conversion"])
+        self.transform_issue_filter.currentIndexChanged.connect(self.apply_transformer_table_filter)
         self.transform_show_warnings_only = QCheckBox("Warnings only")
         self.transform_show_warnings_only.stateChanged.connect(self.apply_transformer_table_filter)
 
         self.transform_filter_modality.textChanged.connect(self.apply_transformer_table_filter)
         self.transform_filter_search.textChanged.connect(self.apply_transformer_table_filter)
 
+        filter_layout.addWidget(self.transform_issue_filter)
         filter_layout.addWidget(self.transform_filter_status)
         filter_layout.addWidget(self.transform_filter_modality)
         filter_layout.addWidget(self.transform_filter_search, 1)
@@ -286,27 +307,10 @@ class TransformerViewMixin:
         table_layout.setContentsMargins(12, 18, 12, 12)
 
         self.transform_table = QTableView()
-        self.transform_model = QStandardItemModel()
-        self.transform_model.setHorizontalHeaderLabels([
-            "include",
-            "confidence",
-            "status",
-            "warning",
-            "source_path",
-            "detected_modality",
-            "detected_subject",
-            "detected_session",
-            "detected_task",
-            "detected_run",
-            "detected_suffix",
-            "extension",
-            "proposed_bids_name",
-            "proposed_bids_path",
-            "destination_exists",
-            "detection_rule"
-        ])
+        self.transform_model = QStandardItemModel(self)
+        self.transform_model.setHorizontalHeaderLabels(list(HEADERS))
         self.transform_table.setModel(self.transform_model)
-        self.transform_table.setMinimumHeight(300)
+        self.transform_table.setMinimumHeight(340)
         self.transform_table.setAlternatingRowColors(True)
         self.transform_table.setShowGrid(False)
         self.transform_table.verticalHeader().setDefaultSectionSize(30)
@@ -319,41 +323,89 @@ class TransformerViewMixin:
         confirm_rows.clicked.connect(lambda checked=False: self.confirm_transformer_rows())
         exclude_rows = QPushButton("Exclude selected")
         exclude_rows.clicked.connect(lambda: self.confirm_transformer_rows(exclude=True))
+        edit_rows = QPushButton("Edit selected mappings…")
+        edit_rows.clicked.connect(self.bulk_edit_transformer_rows)
+        select_visible = QPushButton("Select visible")
+        select_visible.clicked.connect(self.select_visible_transformer_rows)
+        table_controls.addWidget(edit_rows)
+        table_controls.addWidget(select_visible)
         table_controls.addWidget(confirm_rows)
         table_controls.addWidget(exclude_rows)
         table_controls.addStretch()
+        self.transform_branch_label = QLabel("All architecture branches")
+        self.transform_branch_label.setObjectName("HintLabel")
+        self.transform_visible_label = QLabel("Showing 0 of 0 mappings")
+        self.transform_visible_label.setObjectName("HintLabel")
+        clear_branch = QPushButton("Clear branch filter")
+        clear_branch.clicked.connect(self.clear_transformer_branch)
+        table_layout.addLayout(compact_row(self.transform_branch_label, self.transform_visible_label, clear_branch))
         table_layout.addLayout(table_controls)
         table_layout.addWidget(self.transform_table)
         table_box.setLayout(table_layout)
 
         left_layout.addWidget(page_heading("BIDS Transformer", "Inspect your dataset and propose an organized BIDS structure. Review before applying any changes."))
+        backup_box = QGroupBox()
+        self.transform_backup_notice = backup_box
+        backup_box.setObjectName("TransformerBackupNotice")
+        notice_layout = QHBoxLayout(backup_box)
+        notice_layout.setContentsMargins(1, 1, 1, 1)
+        notice_layout.setSpacing(0)
+        warning_band = QLabel("!")
+        warning_band.setObjectName("TransformerBackupBand")
+        warning_band.setFixedWidth(44)
+        warning_band.setAlignment(Qt.AlignCenter)
+        warning_band.setAccessibleName("Important warning")
+        notice_layout.addWidget(warning_band)
+        backup_layout = QVBoxLayout()
+        backup_layout.setContentsMargins(15, 11, 15, 12)
+        backup_layout.setSpacing(6)
+        backup_title = QLabel("Important — Direct dataset transformation")
+        backup_title.setObjectName("TransformerBackupTitle")
+        backup_title.setWordWrap(True)
+        backup_layout.addWidget(backup_title)
+        backup_note = QLabel("Direct transformation moves and renames files inside the selected source dataset. Keep an independent backup before applying changes.")
+        backup_note.setObjectName("TransformerBackupMessage")
+        backup_note.setWordWrap(True)
+        backup_layout.addWidget(backup_note)
+        backup_detail = QLabel("Assessment, mapping, validation and dry-run are read-only. Separate-destination modes remain available in Transfer settings.")
+        backup_detail.setObjectName("TransformerBackupDetail")
+        backup_detail.setWordWrap(True)
+        backup_layout.addWidget(backup_detail)
+        self.transform_backup_checkbox = QCheckBox("I confirm that an independent backup of the selected dataset exists.")
+        self.transform_backup_checkbox.setObjectName("TransformerBackupConfirmation")
+        self.transform_backup_checkbox.toggled.connect(self.update_transform_execute_state)
+        backup_layout.addWidget(self.transform_backup_checkbox)
+        notice_layout.addLayout(backup_layout, 1)
+        left_layout.addWidget(backup_box)
         left_layout.addWidget(setup_box)
         split = QHBoxLayout()
-        self.transform_source_tree = QTextEdit()
-        self.transform_source_tree.setPlainText("Select a source dataset and assess.")
-        self.transform_proposal_tree = QTextEdit()
-        self.transform_proposal_tree.setPlainText("The virtual BIDS proposal will appear here.")
-        self.transform_quality_label = QLabel("Assess the source to see a virtual proposal. Official validation is only performed on an actual BIDS dataset.")
+        self.transform_source_tree = self.create_transformer_tree()
+        self.transform_proposal_tree = self.create_transformer_tree()
+        self.transform_quality_label = QLabel("Assess a source folder to inspect the mappings and review issues.")
         self.transform_quality_label.setWordWrap(True)
-        self.transform_tool_panels = {}
+        self.transform_validator_labels = {}
         self.transform_validator_results = {}
+        self.transform_tool_panels = {}
         for name, widget, output in (("Current architecture — observed", self.transform_source_tree, False),
                                       ("Proposed BIDS architecture — virtual", self.transform_proposal_tree, True)):
             group = QGroupBox(name)
             lay = QVBoxLayout(group)
             lay.setContentsMargins(14, 14, 14, 14)
             lay.setSpacing(9)
-            widget.setReadOnly(True)
-            widget.setObjectName("ArchitectureTree")
-            widget.setMinimumHeight(185)
             lay.addWidget(widget)
+            review_branch = QPushButton("Review selected branch")
+            review_branch.clicked.connect(lambda checked=False, t=widget: self.review_transformer_branch(t))
+            collapse = QPushButton("Collapse")
+            collapse.clicked.connect(widget.collapseAll)
+            lay.addLayout(compact_row(review_branch, collapse))
+            # Restore the original branded quality panels and their placement.
             goals = QLabel("Predefined quality goals")
             goals.setObjectName("SectionTitle")
             lay.addWidget(goals)
-            coin = ToolGoals(self, "BIDScoin", "Mapping interoperability — planned, not executed",
+            coin = ToolGoals(self, "BIDScoin", "Mapping interoperability — local probe and NIM pattern intelligence",
                              "BIDScoin-reference.png",
                              ("File identification", "Participant identity", "Format conversion"))
-            validator = ToolGoals(self, "BIDS Validator", "Reference validation — actual datasets only",
+            validator = ToolGoals(self, "BIDS Validator", "Reference validation — filename preflight / actual datasets",
                                   "BIDS-validator-reference.png",
                                   ("Directory organization", "Naming and entities", "Required metadata", "Actual validation"))
             lay.addWidget(coin)
@@ -366,8 +418,52 @@ class TransformerViewMixin:
         left_layout.addLayout(split)
         self.transform_quality_label.setObjectName("HintLabel")
         left_layout.addWidget(self.transform_quality_label)
+        self.transform_review_issues_button = QPushButton("Review (0)")
+        self.transform_review_issues_button.clicked.connect(lambda: self.choose_transformer_issue(1))
+        self.transform_collision_issues_button = QPushButton("Collisions (0)")
+        self.transform_collision_issues_button.clicked.connect(lambda: self.choose_transformer_issue(3))
+        left_layout.addLayout(compact_row(self.transform_review_issues_button, self.transform_collision_issues_button))
+        left_layout.addWidget(self.build_transformer_intelligence_panel())
+        self.transform_mapping_toggle = QPushButton("Show detailed file mappings")
+        self.transform_mapping_toggle.setCheckable(True)
+        self.transform_mapping_filter_box = filter_box
+        self.transform_mapping_table_box = table_box
+        filter_box.setVisible(False)
+        table_box.setVisible(False)
+        self.transform_mapping_toggle.toggled.connect(self.set_transformer_mapping_visibility)
+        left_layout.addWidget(self.transform_mapping_toggle)
         left_layout.addWidget(filter_box)
         left_layout.addWidget(table_box)
+        external = QGroupBox("External validation and conversion")
+        external_layout = QVBoxLayout(external)
+        note = QLabel("The proposal is a NIM Studio mapping, not a BIDS validation. Use the actual dataset assessment to run the configured reference validator. BIDScoin conversion is not executed.")
+        note.setWordWrap(True)
+        note.setObjectName("HintLabel")
+        external_layout.addWidget(note)
+        coin_button = QPushButton("Check BIDScoin installation")
+        coin_button.clicked.connect(lambda: self.start_transformer_external_check("coin"))
+        filename_button = QPushButton("Validate proposed filenames")
+        filename_button.clicked.connect(lambda: self.start_transformer_external_check("filename"))
+        external_layout.addLayout(compact_row(coin_button, filename_button))
+        self.transform_coin_status_label = QLabel(self.transform_coin_probe)
+        self.transform_filename_status_label = QLabel(self.transform_filename_result)
+        for label in (self.transform_coin_status_label, self.transform_filename_status_label):
+            label.setWordWrap(True)
+            label.setObjectName("HintLabel")
+            external_layout.addWidget(label)
+        validation_row = QHBoxLayout()
+        for output in (False, True):
+            label = QLabel("Actual validation: not run")
+            label.setWordWrap(True)
+            self.transform_validator_labels[output] = label
+            button = QPushButton("Assess actual output" if output else "Assess actual source")
+            button.clicked.connect(lambda checked=False, o=output: self.open_transformer_assessment(o))
+            column = QVBoxLayout()
+            column.addWidget(button)
+            column.addWidget(label)
+            validation_row.addLayout(column, 1)
+        external_layout.addLayout(validation_row)
+        left_layout.addWidget(external)
         left_layout.addWidget(summary_box)
         left_layout.addWidget(page_heading("Apply reviewed proposal", "Validate the destination, create missing folders if needed, and dry-run before executing."))
         left_layout.addLayout(step_row)
@@ -408,42 +504,102 @@ class TransformerViewMixin:
         for field in (self.transform_source, self.transform_output):
             field.textChanged.connect(self.invalidate_transformer_plan)
             field.textChanged.connect(self.invalidate_transformer_visuals)
-        self.transform_transfer_mode.currentIndexChanged.connect(self.invalidate_transformer_plan)
+        self.transform_transfer_mode.currentIndexChanged.connect(self.on_transformer_transfer_mode_changed)
+        self.transform_source.textChanged.connect(self.on_transformer_source_changed)
+        self.transform_output.textChanged.connect(self.reset_transformer_backup)
         self.transform_collision_policy.currentIndexChanged.connect(self.invalidate_transformer_plan)
+        for option in (self.transform_mode, self.transform_subject_mode):
+            option.currentIndexChanged.connect(self.invalidate_transformer_plan)
+            option.currentIndexChanged.connect(self.invalidate_transformer_visuals)
+        self.transform_subject_digits.valueChanged.connect(self.invalidate_transformer_plan)
+        self.transform_subject_digits.valueChanged.connect(self.invalidate_transformer_visuals)
+        self.on_transformer_transfer_mode_changed()
+
+    def set_transformer_mapping_visibility(self, visible):
+        self.transform_mapping_filter_box.setVisible(visible)
+        self.transform_mapping_table_box.setVisible(visible)
+        self.transform_mapping_toggle.setText("Hide detailed file mappings" if visible else "Show detailed file mappings")
+
+    def reveal_transformer_mappings(self):
+        self.transform_mapping_toggle.setChecked(True)
+
+    def transformer_direct_mode(self):
+        return self.transform_transfer_mode.currentText() == DIRECT_MODE
+
+    def transformer_uses_tutorial_data(self):
+        from nim_studio.services.tutorial_safety import is_tutorial_selection
+        return is_tutorial_selection(
+            getattr(self, "tutorial_root", None),
+            [self.transform_source.text().strip(), *self.transform_extra_roots],
+            self.transform_output.text().strip(),
+            getattr(self, "_tutorial_owner", None) is not None,
+        )
+
+    def transformer_backup_confirmed(self):
+        return self.transformer_uses_tutorial_data() or self.transform_backup_checkbox.isChecked()
+
+    def reset_transformer_backup(self, *_):
+        self.transform_backup_checkbox.setChecked(False)
+        self.update_transform_execute_state()
+
+    def on_transformer_source_changed(self, *_):
+        self.reset_transformer_backup()
+        if self.transformer_direct_mode():
+            self.transform_output.setText(self.transform_source.text().strip())
+
+    def on_transformer_transfer_mode_changed(self, *_):
+        direct = self.transformer_direct_mode()
+        if direct:
+            if not self.transform_output.isReadOnly():
+                self.transform_separate_output = self.transform_output.text()
+            self.transform_output.setText(self.transform_source.text().strip())
+        elif self.transform_output.isReadOnly():
+            self.transform_output.setText(self.transform_separate_output)
+        self.transform_output.setReadOnly(direct)
+        self.transform_output_button.setEnabled(not direct)
+        self.transform_verify_direct.setEnabled(direct)
+        self.transform_collision_policy.setEnabled(not direct)
+        self.reset_transformer_backup()
+        self.invalidate_transformer_plan()
+        self.invalidate_transformer_visuals()
 
     def invalidate_transformer_plan(self, *_):
         self.transform_dry_run_done = False
+        self.transform_direct_plan = None
+        self.transform_missing_architecture = []
+        if hasattr(self, "transform_filename_result"):
+            self.transform_filename_result = "Not run — mapping or settings changed."
+            self.refresh_transformer_external_status()
         self.transform_review_checkbox.setChecked(False)
         self.transform_dry_run_label.setText("Dry-run status: settings changed; reassess and review")
         self.update_transform_execute_state()
 
     def invalidate_transformer_visuals(self, *_):
-        """Mark the display stale without rewalking the existing mapping on each keystroke."""
-        if not hasattr(self, "transform_tool_panels"):
+        if not hasattr(self, "transform_source_tree"):
             return
         if self.transform_model.rowCount():
-            self.transform_source_tree.setPlainText("Dataset selection changed — reassess to refresh.")
-            self.transform_proposal_tree.setPlainText("Dataset selection changed — reassess to refresh.")
-            self.transform_quality_label.setText("Previous mapping is stale. Assess the selected dataset again.")
-        for side, (coin, validator) in self.transform_tool_panels.items():
-            field = self.transform_output if side else self.transform_source
-            path = Path(field.text()).expanduser().resolve() if field.text().strip() else None
-            actual = self.transform_validator_results.get(path, "Not run — select an actual BIDS root")
-            coin.update_values(["Not assessed"] * 3)
-            validator.update_values(["Not assessed"] * 3 + [actual])
+            self.transform_plan_stale = True
+            self.transform_quality_label.setText("Dataset selection changed — assess again before applying the previous mapping.")
+        self.refresh_transformer_external_status()
 
     def confirm_transformer_rows(self, exclude=False):
-        rows = {index.row() for index in self.transform_table.selectedIndexes()}
+        rows = {index.row() for index in self.transform_table.selectedIndexes()
+                if not self.transform_table.isRowHidden(index.row())}
         if not rows:
-            QMessageBox.information(self, "Select mappings", "Select one or more mapping rows first.")
+            QMessageBox.information(self, "Select mappings", "Select one or more visible mapping rows first.")
             return
-        for row in sorted(rows):
-            if exclude:
-                self.transform_model.item(row, 0).setText("no")
-            elif self.transform_model.item(row, 15).text() == "conversion deferred":
-                continue
-            else:
-                self.transform_model.item(row, 2).setText("ok")
+        self.transform_filter_active = True
+        try:
+            for row in sorted(rows):
+                if exclude:
+                    self.transform_model.item(row, 0).setText("no")
+                elif "conversion deferred" in self.transform_model.item(row, 15).text().lower():
+                    continue
+                else:
+                    self.transform_model.item(row, 2).setText("ok")
+        finally:
+            self.transform_filter_active = False
+        self.invalidate_transformer_plan()
         self.update_transformer_summary()
 
     def on_transformer_table_changed(self, item):
@@ -463,18 +619,23 @@ class TransformerViewMixin:
         if col in {5, 6, 7, 8, 9, 10}:
             self.recompute_transformer_row(row)
         if col in {5, 6, 7, 8, 9, 10, 12, 13}:
-            self.transform_model.blockSignals(True)
-            self.transform_model.item(row, 2).setText("review")
-            self.transform_model.blockSignals(False)
+            previous = self.transform_filter_active
+            self.transform_filter_active = True
+            try:
+                self.transform_model.item(row, 2).setText("review")
+            finally:
+                self.transform_filter_active = previous
 
         self.transform_review_checkbox.setChecked(False)
         self.transform_dry_run_done = False
+        self.transform_missing_architecture = []
+        self.transform_filename_result = "Not run — mapping changed."
         if hasattr(self, "transform_dry_run_label"):
             self.transform_dry_run_label.setText("Dry-run status: mapping changed after last dry-run")
         self.update_transformer_summary()
         self.update_transform_execute_state()
 
-    def recompute_transformer_row(self, row):
+    def recompute_transformer_row(self, row, check_exists=True):
         try:
             output_root = Path(self.transform_output.text().strip()).expanduser()
             source_path = Path(self.transform_model.item(row, 4).text().strip())
@@ -493,15 +654,31 @@ class TransformerViewMixin:
                 "status": self.transform_model.item(row, 2).text().strip()
             }
 
+            if detected["suffix"] == "physio":
+                import re
+                match = re.search(r"_recording-([A-Za-z0-9]+)_physio", self.transform_model.item(row, 12).text())
+                if match:
+                    detected["recording"] = match.group(1)
+            if detected["suffix"] == "epi":
+                import re
+                match = re.search(r"_dir-([A-Za-z0-9]+)(?=_)", self.transform_model.item(row, 12).text())
+                if match:
+                    detected["direction"] = match.group(1)
+            rule = self.transform_model.item(row, 15).text()
+            if "conversion deferred" in rule.lower():
+                from nim_studio.services.automatic_proposal import plan_extension
+                detected["extension"] = plan_extension(detected["extension"], detected["modality"], detected["suffix"])
             proposed = self.build_transformer_proposed_path(output_root, detected)
-            self.transform_model.blockSignals(True)
-            self.transform_model.setItem(row, 12, QStandardItem(proposed.name))
-            self.transform_model.setItem(row, 13, QStandardItem(str(proposed)))
-            self.transform_model.setItem(row, 14, QStandardItem("yes" if proposed.exists() else "no"))
-            self.transform_model.blockSignals(False)
-
+            previous = self.transform_filter_active
+            self.transform_filter_active = True
+            try:
+                self.transform_model.item(row, 12).setText(proposed.name)
+                self.transform_model.item(row, 13).setText(str(proposed))
+                self.transform_model.item(row, 14).setText(("yes" if proposed.exists() else "no") if check_exists else "not checked")
+            finally:
+                self.transform_filter_active = previous
         except Exception:
-            self.transform_model.blockSignals(False)
+            return
 
     def update_transformer_summary(self):
         if not hasattr(self, "transform_model") or not hasattr(self, "transform_summary_label"):
@@ -534,75 +711,86 @@ class TransformerViewMixin:
             if destination_exists == "no":
                 missing_destination += 1
 
-        self.refresh_transformer_trees()
+        self.rebuild_transformer_architecture()
         self.transform_summary_label.setText(
             f"Files: {files} | Included: {included} | OK: {ok} | Review: {review} | "
             f"Excluded: {excluded} | Unknown subject: {unknown_subject} | Missing destination: {missing_destination}"
         )
 
     def update_transform_execute_state(self):
-        if not hasattr(self, "transform_execute_button"):
+        if not hasattr(self, "transform_backup_notice"):
             return
 
+        self.transform_backup_notice.setVisible(not self.transformer_uses_tutorial_data())
         has_rows = hasattr(self, "transform_model") and self.transform_model.rowCount() > 0
         reviewed = hasattr(self, "transform_review_checkbox") and self.transform_review_checkbox.isChecked()
         dry_run_done = getattr(self, "transform_dry_run_done", False)
         mode = self.transform_transfer_mode.currentText() if hasattr(self, "transform_transfer_mode") else "Dry-run only"
 
-        if mode == "Dry-run only":
+        if mode == "Dry-run only" or getattr(self, "_transform_busy", False) or self.transform_plan_stale:
             self.transform_execute_button.setEnabled(False)
         else:
-            self.transform_execute_button.setEnabled(has_rows and reviewed and dry_run_done)
+            self.transform_execute_button.setEnabled(has_rows and reviewed and dry_run_done and
+                (mode not in {DIRECT_MODE, "Move and rename"} or self.transformer_backup_confirmed()))
 
     def apply_transformer_table_filter(self):
-        if not hasattr(self, "transform_model"):
+        if (not hasattr(self, "transform_model") or not hasattr(self, "transform_visible_label")
+                or getattr(self, "_transform_suppress_filter", False)):
             return
-
+        previous = self.transform_filter_active
         self.transform_filter_active = True
-
-        status_filter = self.transform_filter_status.currentText().strip().lower()
-        modality_filter = self.transform_filter_modality.text().strip().lower()
-        search_filter = self.transform_filter_search.text().strip().lower()
-        warnings_only = self.transform_show_warnings_only.isChecked()
-
-        for row in range(self.transform_model.rowCount()):
-            status = self.transform_model.item(row, 2).text().strip().lower()
-            warning = self.transform_model.item(row, 3).text().strip().lower()
-            source = self.transform_model.item(row, 4).text().strip().lower()
-            modality = self.transform_model.item(row, 5).text().strip().lower()
-            proposed = self.transform_model.item(row, 13).text().strip().lower()
-
-            visible = True
-
-            if status_filter != "all statuses" and status != status_filter:
-                visible = False
-
-            if modality_filter and modality_filter not in modality:
-                visible = False
-
-            if search_filter and search_filter not in source and search_filter not in proposed:
-                visible = False
-
-            if warnings_only and not warning:
-                visible = False
-
-            self.transform_table.setRowHidden(row, not visible)
-
-        self.transform_filter_active = False
+        self.transform_table.setUpdatesEnabled(False)
+        try:
+            status_filter = self.transform_filter_status.currentText().strip().lower()
+            modality_filter = self.transform_filter_modality.text().strip().lower()
+            search_filter = self.transform_filter_search.text().strip().lower()
+            warnings_only = self.transform_show_warnings_only.isChecked()
+            issue = self.transform_issue_filter.currentIndex()
+            info = self.transform_architecture_info
+            issue_rows = {
+                1: info.get("review", set()) | info.get("unknown", set()),
+                2: info.get("unknown", set()),
+                3: info.get("collisions", set()),
+                4: info.get("deferred", set()),
+            }.get(issue)
+            visible_count = 0
+            for row in range(self.transform_model.rowCount()):
+                status = self.transform_model.item(row, 2).text().strip().lower()
+                warning = self.transform_model.item(row, 3).text().strip().lower()
+                source = self.transform_model.item(row, 4).text().strip().lower()
+                modality = self.transform_model.item(row, 5).text().strip().lower()
+                proposed = self.transform_model.item(row, 13).text().strip().lower()
+                visible = (
+                    (status_filter == "all statuses" or status == status_filter)
+                    and (not modality_filter or modality_filter in modality)
+                    and (not search_filter or search_filter in source or search_filter in proposed)
+                    and (not warnings_only or bool(warning))
+                    and (issue_rows is None or row in issue_rows)
+                    and (self.transform_branch_rows is None or row in self.transform_branch_rows)
+                )
+                if self.transform_table.isRowHidden(row) == visible:
+                    self.transform_table.setRowHidden(row, not visible)
+                visible_count += int(visible)
+            self.transform_visible_label.setText(f"Showing {visible_count:,} of {self.transform_model.rowCount():,} mappings")
+        finally:
+            self.transform_filter_active = previous
+            self.transform_table.setUpdatesEnabled(True)
 
     def add_transform_source(self):
         folder = QFileDialog.getExistingDirectory(self, "Add source location")
         if folder and folder not in self.transform_extra_roots:
             self.transform_extra_roots.append(folder)
+            self.reset_transformer_backup()
             self.transform_extra_label.setText("\n".join(self.transform_extra_roots))
-            self.transform_dry_run_done = False
-            self.update_transform_execute_state()
+            self.invalidate_transformer_plan()
+            self.invalidate_transformer_visuals()
 
     def clear_transform_sources(self):
         self.transform_extra_roots.clear()
+        self.reset_transformer_backup()
         self.transform_extra_label.setText("No additional source folders")
-        self.transform_dry_run_done = False
-        self.update_transform_execute_state()
+        self.invalidate_transformer_plan()
+        self.invalidate_transformer_visuals()
 
     def transformer_roots(self):
         primary = self.transform_source.text().strip()
@@ -636,63 +824,10 @@ class TransformerViewMixin:
         else:
             status += " · " + validator["detail"]
         self.transform_validator_results[path] = "Last actual: " + status + " | " + snapshot["timestamp"]
-        self.refresh_transformer_trees()
+        self.refresh_transformer_external_status()
 
     def refresh_transformer_trees(self):
-        if not hasattr(self, "transform_source_tree"):
-            return
-        roots = self.transformer_roots()
-        output = self.transform_output.text().strip()
-        sources, targets, reviews, deferred = [], [], 0, 0
-        included, unknown, mapped = 0, 0, 0
-        for r in range(self.transform_model.rowCount()):
-            source = Path(self.transform_model.item(r, 4).text())
-            for idx, root in enumerate(roots, 1):
-                if within(source, root):
-                    sources.append(f"source-{idx}/" + source.resolve().relative_to(root).as_posix())
-                    break
-            include = self.transform_model.item(r, 0).text().lower() == "yes"
-            status = self.transform_model.item(r, 2).text().lower()
-            if "conversion deferred" in self.transform_model.item(r, 15).text().lower():
-                deferred += 1
-            if include:
-                included += 1
-                subject = self.transform_model.item(r, 6).text().strip()
-                unknown += subject.lower() in ("", "unknown")
-                mapped += subject.lower() not in ("", "unknown")
-            if include and output:
-                target = Path(self.transform_model.item(r, 13).text())
-                if "conversion deferred" not in self.transform_model.item(r, 15).text().lower() and within(target, Path(output)):
-                    targets.append(target.resolve().relative_to(Path(output).resolve()).as_posix())
-                reviews += status != "ok"
-        self.transform_source_tree.setPlainText(tree_lines(sources) or "No observed files")
-        self.transform_proposal_tree.setPlainText(tree_lines(targets) or "No eligible proposed files")
-        if not hasattr(self, "transform_tool_panels"):
-            return
-        for side, (coin, validator) in self.transform_tool_panels.items():
-            field = self.transform_output if side else self.transform_source
-            path = Path(field.text()).expanduser().resolve() if field.text().strip() else None
-            actual = self.transform_validator_results.get(path, "Not run — select an actual BIDS root")
-            if not self.transform_model.rowCount():
-                coin.update_values(["Not assessed", "Not assessed", "Not assessed"])
-                validator.update_values(["Not assessed", "Not assessed", "Not assessed", actual])
-                continue
-            coin.update_values([
-                f"{len(targets)} proposed file paths" if side else f"{len(sources)} inventoried file paths",
-                f"{mapped} mapped / {unknown} unknown included files",
-                f"{deferred} files deferred; no conversion" if deferred else "No conversion performed",
-            ])
-            validator.update_values([
-                "Virtual BIDS hierarchy" if side else "Observed paths; not validated",
-                f"{reviews} included mappings require review" if side else "Source conventions not verified",
-                "Required fields and companion links not verified",
-                actual,
-            ])
-        self.transform_quality_label.setText(
-            f"Observed mappings: {len(sources)} | Proposed files: {len(targets)} | "
-            f"Included requiring review: {reviews} | Raw conversion deferred: {deferred} | "
-            "Official BIDS validator: not run on this virtual proposal. Use actual source/output assessment. "
-            "BIDScoin interoperability is planned; no conversion is executed.")
+        self.rebuild_transformer_architecture()
 
     def select_transform_source(self):
         folder = QFileDialog.getExistingDirectory(self, "Select source folder")
@@ -705,136 +840,37 @@ class TransformerViewMixin:
             self.transform_output.setText(folder)
 
     def scan_transformer(self):
-        self.transform_model.blockSignals(True)
-        self.transform_model.removeRows(0, self.transform_model.rowCount())
-        self.transform_model.blockSignals(False)
-
-        self.transform_dry_run_done = False
-        self.transform_review_checkbox.setChecked(False)
-        self.transform_dry_run_label.setText("Dry-run status: not performed")
-
+        if getattr(self, "_transform_busy", False):
+            return
         source_text = self.transform_source.text().strip()
         output_text = self.transform_output.text().strip()
-
         if not source_text:
             QMessageBox.warning(self, "Missing source folder", "Please select a source folder to scan.")
             return
-
-        source_root = Path(source_text).expanduser()
-
-        if not source_root.exists() or not source_root.is_dir():
+        source_root = Path(source_text).expanduser().resolve()
+        if not source_root.is_dir():
             QMessageBox.warning(self, "Invalid source folder", "The selected source folder does not exist.")
             return
-
-        if output_text:
-            output_root = Path(output_text).expanduser()
+        roots = self.transformer_roots()
+        if self.transformer_direct_mode():
+            if len(roots) != 1:
+                QMessageBox.warning(self, "Direct mode", "Select one source folder for direct transformation. Clear additional sources or choose a separate-destination mode.")
+                return
+            # Preserve the selected spelling; the move preflight rejects links.
+            original = Path(source_text).expanduser().absolute()
+            if original != source_root:
+                QMessageBox.warning(self, "Direct mode", "Select the actual source directory, not a redirected path or symbolic link.")
+                return
+            output_root = source_root
+            if self.transform_output.text() != str(output_root):
+                self.transform_output.setText(str(output_root))
         else:
-            output_root = source_root.parent / "bids_output"
-            self.transform_output.setText(str(output_root))
-
+            output_root = Path(output_text).expanduser().resolve() if output_text else source_root.parent / "bids_output"
+            if not output_text:
+                self.transform_output.setText(str(output_root))
+            if any(not root.is_dir() for root in roots) or any(within(output_root, root) or within(root, output_root) for root in roots):
+                QMessageBox.warning(self, "Source/destination overlap", "Use existing source folders and a separate output root.")
+                return
         selected_mode = self.transform_mode.currentText()
         allowed_modality = None if selected_mode == "Auto detect all" else selected_mode
-
-        scanned = 0
-        detected_rows = []
-
-        from nim_studio.services.assessment import walk_files
-        roots = self.transformer_roots()
-        if any(not root.is_dir() for root in roots) or any(within(output_root, root) or within(root, output_root) for root in roots):
-            QMessageBox.warning(self, "Source/destination overlap", "Use existing source folders and a separate output root.")
-            return
-        visited, scan_errors = set(), []
-        for root in roots:
-            for file_path, _ in walk_files(root, scan_errors):
-                if file_path.resolve() in visited:
-                    continue
-                visited.add(file_path.resolve())
-                detected = self.detect_transformer_file(file_path, allowed_modality)
-                if allowed_modality is not None and detected["modality"] != allowed_modality:
-                    continue
-                detected_rows.append(detected)
-                scanned += 1
-        if scan_errors:
-            QMessageBox.warning(self, "Partial source inventory", "Some entries could not be read. Review the scan before applying.")
-
-        # Exact same-directory, same-stem recording companions inherit the anchor's
-        # proposed entities, never a guessed match across participants or folders.
-        anchor_extensions = {".nii", ".nii.gz", ".edf", ".bdf", ".vhdr", ".fif", ".set", ".snirf"}
-        companion_extensions = {".json", ".bval", ".bvec", ".vmrk", ".eeg", ".fdt"}
-        anchors = {}
-        def stem(row):
-            path = Path(row["source_path"])
-            extension = row["extension"]
-            return (path.parent, path.name[:-len(extension)] if extension else path.name)
-        for detected in detected_rows:
-            if detected["extension"] in anchor_extensions:
-                anchors.setdefault(stem(detected), []).append(detected)
-        for detected in detected_rows:
-            if detected["extension"] not in companion_extensions or detected["status"] == "excluded":
-                continue
-            candidates = anchors.get(stem(detected), [])
-            if len(candidates) == 1:
-                anchor = candidates[0]
-                for key in ("subject", "session", "task", "run", "modality", "suffix"):
-                    detected[key] = anchor[key]
-                detected["confidence"] = anchor["confidence"]
-                detected["status"] = anchor["status"]
-                detected["detection_rule"] = "same-stem recording companion"
-                detected["warning"] = (anchor["warning"] + " Verify companion grouping.").strip()
-        subject_map = self.build_transformer_subject_map(detected_rows)
-
-        self.transform_model.blockSignals(True)
-
-        for detected in detected_rows:
-            detected = dict(detected)
-            source_path = detected.get("source_path")
-            original_subject = detected.get("subject", "")
-
-            if original_subject in subject_map:
-                detected["subject"] = subject_map[original_subject]
-                if original_subject != detected["subject"]:
-                    note = f"Subject remapped from sub-{original_subject} to sub-{detected['subject']}."
-                    detected["warning"] = (detected.get("warning", "") + " " + note).strip()
-
-            proposed_path = self.build_transformer_proposed_path(output_root, detected)
-
-            row_values = [
-                "yes" if detected["status"] != "excluded" else "no",
-                str(detected["confidence"]),
-                detected["status"],
-                detected["warning"],
-                str(source_path),
-                detected["modality"],
-                detected["subject"],
-                detected["session"],
-                detected["task"],
-                detected["run"],
-                detected["suffix"],
-                detected["extension"],
-                proposed_path.name,
-                str(proposed_path),
-                "yes" if proposed_path.exists() else "no",
-                detected.get("detection_rule", "")
-            ]
-
-            items = []
-            for idx, value in enumerate(row_values):
-                item = QStandardItem(value)
-                if idx in {0, 2, 5, 6, 7, 8, 9, 10, 12, 13}:
-                    item.setEditable(True)
-                else:
-                    item.setEditable(False)
-                items.append(item)
-
-            self.transform_model.appendRow(items)
-
-        self.transform_model.blockSignals(False)
-
-        if scanned == 0:
-            QMessageBox.information(self, "No files detected", "No files matched the selected scan settings.")
-        else:
-            self.check_transformer_destination_architecture(show_popup=False)
-
-        self.update_transformer_summary()
-        self.apply_transformer_table_filter()
-        self.update_transform_execute_state()
+        self.start_transformer_scan(roots, output_root, allowed_modality)

@@ -1,5 +1,7 @@
 """Extracted beta methods; shared application state retained for compatibility."""
 from time import monotonic
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QSizePolicy
 from nim_studio.core.compat import QTimer, QProgressBar, Path, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea, QTabWidget, QTextEdit, QVBoxLayout, QWidget, json
 
 
@@ -25,9 +27,8 @@ class MetadataViewMixin:
         layout.setSpacing(16)
 
         info = QLabel(
-            "Metadata Builder inventories multimodal neuroscience and biomedical data and creates editable metadata and manifest review outputs. "
-            "It reads folder structure, filenames, existing sidecar JSONs, NIfTI headers, and DICOM headers where available. "
-            "DICOM and NIfTI fields are mapped into BIDS-style metadata and all inferred values remain marked for review."
+            "Scan a dataset, review metadata and prepare export files. "
+            "NIM reads paths, existing sidecars and supported headers. Inferred values require review; source files are not changed."
         )
         info.setWordWrap(True)
         info.setObjectName("HintLabel")
@@ -43,6 +44,9 @@ class MetadataViewMixin:
         self.metadata_scan_root = QLineEdit()
         self.metadata_scan_root.setPlaceholderText("Select raw BIDS root, derivative root, or study dataset root")
         self.metadata_scan_root.setMinimumHeight(32)
+        self.metadata_scan_root.setMinimumWidth(0)
+        self.metadata_scan_root.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.metadata_scan_root.textChanged.connect(self.metadata_scan_root.setToolTip)
 
         self.metadata_browse_scan_button = QPushButton("Browse")
         self.metadata_browse_scan_button.setMinimumHeight(32)
@@ -55,9 +59,12 @@ class MetadataViewMixin:
 
         self.metadata_detected_type_label = QLabel("Detected dataset type: not scanned")
         self.metadata_detected_type_label.setObjectName("HintLabel")
+        self.metadata_detected_type_label.setWordWrap(True)
+        self.metadata_detected_type_label.setTextFormat(Qt.PlainText)
 
         self.metadata_scan_summary_label = QLabel("No dataset scanned yet.")
         self.metadata_scan_summary_label.setWordWrap(True)
+        self.metadata_scan_summary_label.setTextFormat(Qt.PlainText)
         self.metadata_scan_summary_label.setObjectName("HintLabel")
 
         scan_layout.addWidget(QLabel("Dataset root"), 0, 0)
@@ -91,14 +98,17 @@ class MetadataViewMixin:
         self.metadata_progress.setTextVisible(False)
         self.metadata_progress.setFixedHeight(5)
         scan_layout.addWidget(self.metadata_progress, 5, 0, 1, 3)
-        metrics = QHBoxLayout()
+        metrics = QGridLayout()
         self.metadata_metrics = []
         for title in ("Files inspected", "Participants detected", "JSON files inspected", "Successful header reads"):
             label = QLabel(title + "\n—")
             label.setObjectName("ScoreCard")
             label.setWordWrap(True)
             self.metadata_metrics.append((title, label))
-            metrics.addWidget(label, 1)
+            index = len(self.metadata_metrics) - 1
+            metrics.addWidget(label, index // 2, index % 2)
+        metrics.setColumnStretch(0, 1)
+        metrics.setColumnStretch(1, 1)
         scan_layout.addLayout(metrics, 6, 0, 1, 3)
         guidance = QLabel("ⓘ How metadata is extracted")
         guidance.setObjectName("HintLabel")
@@ -414,7 +424,9 @@ class MetadataViewMixin:
         self.metadata_preview_text.setMinimumHeight(250)
 
         preview_controls = QHBoxLayout()
-        preview_controls.addWidget(self.metadata_preview_selector)
+        self.metadata_preview_selector.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.metadata_preview_selector.setMinimumContentsLength(18)
+        preview_layout.addWidget(self.metadata_preview_selector)
         edit_output = QPushButton("Edit selected file")
         edit_output.clicked.connect(self.edit_metadata_output)
         revert_output = QPushButton("Reset file to template")
@@ -425,7 +437,7 @@ class MetadataViewMixin:
         preview_controls.addWidget(self.save_metadata_button)
 
         preview_layout.addLayout(preview_controls)
-        preview_hint = QLabel("Preview all available outputs. Metadata save lets you choose individual template and research files; manifest save uses the NIM Manifest tab. Consolidated sessions/scans and modality sidecars are review files.")
+        preview_hint = QLabel("Select an output to preview or edit its draft. Save metadata here; save NIM and Nipoppy manifests in the Manifest tab. Review generated sessions, scans and sidecars before use.")
         preview_hint.setWordWrap(True)
         preview_layout.addWidget(preview_hint)
         preview_layout.addWidget(self.metadata_preview_text)
@@ -433,10 +445,15 @@ class MetadataViewMixin:
         self.metadata_workspaces = QTabWidget()
         self.metadata_workspaces.addTab(left_scroll, "Metadata templates")
         self.research_workspace = ResearchWorkspace(self)
-        self.metadata_workspaces.addTab(self.research_workspace, "Data types & cohort")
+        def scroll_workspace(widget):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(widget)
+            return scroll
+        self.metadata_workspaces.addTab(scroll_workspace(self.research_workspace), "Data types & cohort")
         self.manifest_workspace = ManifestWorkspace(self)
-        self.metadata_workspaces.addTab(self.manifest_workspace, "Manifest")
-        self.metadata_workspaces.addTab(preview_box, "Export preview")
+        self.metadata_workspaces.addTab(scroll_workspace(self.manifest_workspace), "Manifest")
+        self.metadata_workspaces.addTab(scroll_workspace(preview_box), "Export preview")
         self.metadata_workspaces.currentChanged.connect(self.refresh_metadata_preview)
         outer.addWidget(self.metadata_workspaces, 1)
         self.metadata_tab.setLayout(outer)
@@ -447,6 +464,14 @@ class MetadataViewMixin:
         self.tabs.currentChanged.connect(self.metadata_module_changed)
         self.metadata_scan_root.textChanged.connect(self.metadata_path_changed)
         self.refresh_metadata_preview()
+
+    def tutorial_metadata_source(self):
+        workspace = getattr(self, "tutorial_root", None)
+        if not workspace:
+            return None
+        root = Path(workspace).resolve()
+        source = root / "source"
+        return source if source.is_dir() and source.resolve().parent == root else None
 
     def current_metadata_dataset(self, preferred=None):
         def existing(path):
@@ -469,6 +494,9 @@ class MetadataViewMixin:
             candidate = existing(widget.text()) if widget is not None else None
             if candidate:
                 return candidate
+        source = self.tutorial_metadata_source()
+        if source is not None and Path(self.transform_source.text()).resolve() == source.resolve():
+            return source
         try:
             return existing(self.get_study_root())
         except Exception:
@@ -518,7 +546,12 @@ class MetadataViewMixin:
                 return resolve_metadata_root(self.get_study_root() / "raw_bids")
             except Exception:
                 raise ValueError("Please select a dataset root.")
-        return resolve_metadata_root(Path(text).expanduser())
+        selected = Path(text).expanduser()
+        source = self.tutorial_metadata_source()
+        if source is not None and not selected.exists() and selected.resolve() == source.parent / "bids_output":
+            # Older tutorial sessions prefilled an output which was not created yet.
+            return source
+        return resolve_metadata_root(selected)
 
     def scan_metadata_source(self):
         if getattr(self, "metadata_worker", None) is not None:
@@ -627,8 +660,18 @@ class MetadataViewMixin:
         self.metadata_stage.setText("Complete")
         self.metadata_scan_summary = summary
         self.research_workspace.accept_inventory(root, inventory, summary, scan_errors, research_headers)
-        self.manifest_workspace.update_inventory(root, observed_rows(r["relative_path"] for r in summary["scans"]), not scan_errors)
+        from nim_studio.services.shared_inventory import draft_manifest
+        observed = observed_rows(r["relative_path"] for r in summary["scans"])
+        inferred = summary.get("inferred_inventory", {})
+        draft = draft_manifest(inferred, observed)
+        self.manifest_workspace.update_inventory(root, draft, not scan_errors and not inferred and not summary.get("inferred_inventory_error"))
         self.update_metadata_scan_status()
+        if summary.get("inferred_inventory_error"):
+            self.metadata_scan_summary_label.setText(self.metadata_scan_summary_label.text() + "\nAutomatic source recognition was incomplete; ordinary header and file inventory remains available.")
+        if inferred:
+            note = f"\n{len(inferred):,} non-standard file mappings are proposed, not validated. Review inferred participant/session identities and modalities. Manifest expectations remain unknown until reviewed; Nipoppy export requires standardized observed data."
+            self.metadata_scan_summary_label.setText(self.metadata_scan_summary_label.text() + note)
+            self.manifest_workspace.status.setText(self.manifest_workspace.status.text() + note)
         if scan_errors:
             self.metadata_scan_summary_label.setText(self.metadata_scan_summary_label.text() + "\nWarning: some paths could not be read.")
 

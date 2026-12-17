@@ -1,7 +1,9 @@
 """Extracted beta methods; shared application state retained for compatibility."""
-from nim_studio.core.compat import Path, re
+from pathlib import Path
+import re
 from nim_studio.standards.bids_modalities import BIDS_MODALITIES
-from nim_studio.standards.bids_registry import BIDS_DEFAULT_SUFFIX, BIDS_ROOT_SUPPORT_STRUCTURES
+from nim_studio.standards.bids_registry import BIDS_DEFAULT_SUFFIX, BIDS_ROOT_SUPPORT_STRUCTURES, BIDS_SUFFIX_REGISTRY
+from nim_studio.services.transformer_scan import legacy_entity
 
 
 class TransformerDetectionMixin:
@@ -81,6 +83,10 @@ class TransformerDetectionMixin:
         extension = self.get_transformer_extension(source_path)
         subject = self.extract_transformer_subject(source_path)
         session = self.extract_transformer_session(source_path)
+        legacy_subject = legacy_entity(source_path, "sub") if not subject else ""
+        legacy_session = legacy_entity(source_path, "ses") if not session else ""
+        subject = subject or legacy_subject
+        session = session or self.normalize_transformer_label(legacy_session, "session")
         task = self.extract_transformer_task(source_path)
         run = self.extract_transformer_run(source_path)
 
@@ -112,11 +118,22 @@ class TransformerDetectionMixin:
 
         elif datatype_hint:
             modality = datatype_hint
-            suffix = bids_suffix or self.default_suffix_for_datatype(datatype_hint, source_path)
+            suffix = self.default_suffix_for_datatype(datatype_hint, source_path)
             confidence = 95
             warning = ""
             status = "ok"
             detection_rule = "explicit BIDS datatype folder"
+            if suffix == "unknown":
+                status = "review"
+                warning = "Modality folder recognized; suffix could not be inferred reliably."
+            if datatype_hint == "eeg":
+                if extension in {".edf", ".bdf", ".vhdr", ".vmrk", ".eeg", ".set", ".fdt", ".fif"}:
+                    suffix = "eeg"
+                    status = "review"
+                    warning = "EEG folder and recording extension are candidate evidence; verify recording and task."
+                elif bids_suffix not in {"eeg", "channels", "electrodes", "coordsystem", "events"}:
+                    modality, suffix, status = "unknown", "unknown", "review"
+                    warning = "File in EEG folder has an unresolved type; review or retain in sourcedata."
 
         elif bids_suffix in ["T1w", "T2w", "FLAIR", "PDw", "PDT2", "angio", "T2star", "FLASH", "inplaneT1", "inplaneT2"]:
             modality = "anat"
@@ -322,6 +339,20 @@ class TransformerDetectionMixin:
                 status = "review"
                 warning = (warning + " Header not verified; inspect recording.").strip()
 
+        if status != "excluded" and (legacy_subject or legacy_session):
+            status = "review"
+            warning = (warning + " Explicit legacy sub_/ses_ identity candidate; confirm before transfer.").strip()
+
+        # EEG recordings require task context; FIFF is not a raw BIDS-EEG
+        # recording format. Keep it reviewable; no format conversion occurs here.
+        if status != "excluded" and modality == "eeg":
+            if extension == ".fif":
+                status = "review"
+                warning = (warning + " FIFF requires a verified conversion or original-format sourcedata routing for raw EEG.").strip()
+            if suffix == "eeg" and not task:
+                status = "review"
+                warning = (warning + " EEG recording requires a confirmed task label.").strip()
+
         if allowed_modality is not None and modality != allowed_modality:
             status = "excluded"
             warning = "Excluded by modality filter."
@@ -428,18 +459,39 @@ class TransformerDetectionMixin:
         lower = name.lower()
         if not (lower.endswith(".json") or lower.endswith(".json.txt")):
             return False
-        if self.extract_transformer_subject(file_path):
+        if self.extract_transformer_subject(file_path) or legacy_entity(file_path, "sub"):
             return False
         if lower in ["dataset_description.json", "participants.json"]:
             return False
         suffix = self.extract_transformer_suffix(file_path)
-        return bool(suffix)
+        return any(suffix.lower() == item.lower() for values in BIDS_SUFFIX_REGISTRY.values() for item in values) if suffix else False
 
     def default_suffix_for_datatype(self, datatype, file_path):
         suffix = self.extract_transformer_suffix(file_path)
-        if suffix:
-            return suffix
-        return BIDS_DEFAULT_SUFFIX.get(datatype, "unknown")
+        if datatype in {"anat", "func", "dwi", "fmap", "perf", "eeg", "meg", "ieeg", "beh", "pet", "nirs"}:
+            valid = list(BIDS_SUFFIX_REGISTRY.get(datatype, ()))
+            if datatype in {"eeg", "meg", "ieeg"}:
+                valid.append("physio")
+            canonical = next((v for v in valid if v.lower() == suffix.lower()), "")
+            if canonical:
+                return canonical
+            extension = self.get_transformer_extension(file_path)
+            name = file_path.name.lower()
+            if datatype == "anat" and extension in {".nii",".nii.gz",".json"}:
+                for pattern, candidate in ((r"(?:^|[_-])(?:t1w?|mprage)(?=[_.-]|$)", "T1w"),
+                                           (r"(?:^|[_-])(?:t2w?|space)(?=[_.-]|$)", "T2w"),
+                                           (r"(?:^|[_-])flair(?=[_.-]|$)", "FLAIR")):
+                    if re.search(pattern,name):
+                        return candidate
+                return "unknown"
+            if datatype == "func" and extension in {".nii",".nii.gz"}:
+                return "bold"
+            if datatype == "fmap" or datatype == "perf":
+                return "unknown"
+            if datatype in {"eeg","meg","ieeg","beh","pet","dwi","nirs"}:
+                return BIDS_DEFAULT_SUFFIX.get(datatype,"unknown")
+            return "unknown"
+        return suffix or BIDS_DEFAULT_SUFFIX.get(datatype, "unknown")
 
     def build_transformer_proposed_path(self, output_root, detected):
         modality = detected["modality"] or "unknown"
@@ -462,9 +514,13 @@ class TransformerDetectionMixin:
             safe_name = self.sanitize_transformer_label(source_path.stem if source_path else "phenotype")
             if extension == ".json":
                 return output_root / "phenotype" / f"{safe_name}.json"
-            return output_root / "phenotype" / f"{safe_name}.tsv"
+            return output_root / "phenotype" / f"{safe_name}{extension or '.txt'}"
 
         if modality == "sourcedata/vendor":
+            from nim_studio.services.dataset_intelligence import preserved_source_path
+            roots = self.transformer_roots() if hasattr(self, "transformer_roots") else getattr(self, "source_roots", [])
+            if roots and source_path:
+                return preserved_source_path(output_root, source_path, roots)
             subject = detected["subject"] or "unknown"
             session = detected["session"] or ""
             vendor = "vendor"
@@ -502,11 +558,15 @@ class TransformerDetectionMixin:
         if session:
             entities.append(f"ses-{session}")
 
-        if modality in ["func", "beh"] and detected.get("task"):
+        if modality in ["func", "beh", "eeg", "meg", "ieeg", "nirs"] and detected.get("task"):
             entities.append(f"task-{detected['task']}")
 
+        if suffix == "epi" and detected.get("direction"):
+            entities.append(f"dir-{detected['direction']}")
         if detected.get("run"):
             entities.append(f"run-{detected['run']}")
+        if suffix == "physio" and detected.get("recording"):
+            entities.append(f"recording-{detected['recording']}")
 
         name = "_".join(entities) + f"_{suffix}{extension}"
         base = output_root / f"sub-{subject}"
