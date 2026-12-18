@@ -88,7 +88,7 @@ The software is centered on a simple principle:
 
 **Packaged downloads below:** `v0.1.1-beta`
 
-**Source version:** `v0.2.2-beta`. New executable packages will be listed on [GitHub Releases](https://github.com/NIM-Studio/nim-studio/releases) after the release build is verified.
+**Source version:** `v0.3.0-beta`. New executable packages will be listed on [GitHub Releases](https://github.com/NIM-Studio/nim-studio/releases) after the release build is verified.
 
 NIM Studio is available as a standalone desktop application for Windows, macOS and Linux, with no separate Python installation required.
 

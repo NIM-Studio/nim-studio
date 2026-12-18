@@ -1,5 +1,5 @@
 APP_NAME = "Neuro Informatics Management Studio"
-APP_VERSION = "v0.2.2-beta"
+APP_VERSION = "v0.3.0-beta"
 APP_SUBTITLE = "NIM Studio"
 COPYRIGHT_TEXT = "© 2026 Sara Monteiro"
 

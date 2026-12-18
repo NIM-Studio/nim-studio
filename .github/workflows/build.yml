@@ -175,6 +175,14 @@ jobs:
           mkdir -p dmg-staging release-assets
           ditto "dist/NIM Studio.app" "dmg-staging/NIM Studio.app"
 
+          ln -s /Applications dmg-staging/Applications
+
+          # Preserve the application bundle's executable bits and symlinks.
+          ditto -c -k --sequesterRsrc --keepParent \
+            "dist/NIM Studio.app" \
+            "release-assets/NIM-Studio-${NIM_VERSION}-${{ matrix.platform }}.app.zip"
+          unzip -tq "release-assets/NIM-Studio-${NIM_VERSION}-${{ matrix.platform }}.app.zip"
+
           hdiutil create \
             -volname "NIM Studio" \
             -srcfolder dmg-staging \
